@@ -262,6 +262,90 @@ impl Scenery {
         }
     }
 
+    /// Extract world-space light emitters from decorations that have a matching `back_*_l` clip.
+    pub fn light_emitters(&self, grid: &Grid) -> Vec<crate::textures::LightEmitter> {
+        const SCRATCH: u32 = 512;
+        const HALF: f32 = 256.0;
+        let mut out = Vec::new();
+        for obj in &grid.1.decorations {
+            let name = light_symbol(&obj.symbol);
+            if !self.props.clips.contains_key(&name) {
+                continue;
+            }
+            let Some(mut buf) = Pixmap::new(SCRATCH, SCRATCH) else {
+                continue;
+            };
+            self.props.draw(
+                &mut buf,
+                &name,
+                obj.frame,
+                Transform::from_row(obj.sx, 0., 0., obj.sy, HALF, HALF),
+                1.0,
+            );
+            let mut sum_a = 0.0_f64;
+            let mut sum_x = 0.0_f64;
+            let mut sum_y = 0.0_f64;
+            let mut sum_rgb = [0.0_f64; 3];
+            let mut min_x = SCRATCH as f32;
+            let mut max_x = 0.0_f32;
+            let mut min_y = SCRATCH as f32;
+            let mut max_y = 0.0_f32;
+            for (i, px) in buf.data().as_chunks::<4>().0.iter().enumerate() {
+                let a = f64::from(px[3]) / 255.0;
+                if a <= 0.02 {
+                    continue;
+                }
+                let x = (i % SCRATCH as usize) as f32;
+                let y = (i / SCRATCH as usize) as f32;
+                min_x = min_x.min(x);
+                max_x = max_x.max(x);
+                min_y = min_y.min(y);
+                max_y = max_y.max(y);
+                sum_a += a;
+                sum_x += f64::from(x) * a;
+                sum_y += f64::from(y) * a;
+                // Stored premultiplied: accumulate raw channels weighted by alpha recovery.
+                sum_rgb[0] += f64::from(px[0]) / 255.0;
+                sum_rgb[1] += f64::from(px[1]) / 255.0;
+                sum_rgb[2] += f64::from(px[2]) / 255.0;
+            }
+            if sum_a <= 1.0 {
+                continue;
+            }
+            let cx = (sum_x / sum_a) as f32 - HALF;
+            let cy = (sum_y / sum_a) as f32 - HALF;
+            let span = (max_x - min_x).max(max_y - min_y);
+            let radius = (span * 0.65).clamp(165.0, 360.0);
+            let mut color = [
+                (sum_rgb[0] / sum_a) as f32,
+                (sum_rgb[1] / sum_a) as f32,
+                (sum_rgb[2] / sum_a) as f32,
+            ];
+            let peak = color[0].max(color[1]).max(color[2]);
+            let spread = peak - color[0].min(color[1]).min(color[2]);
+            if peak > 0.01 {
+                for ch in &mut color {
+                    *ch /= peak;
+                }
+            }
+            // Original white/neutral lamp clips look warm incandescent yellow in-game.
+            if spread < 0.08 * peak.max(0.01) {
+                color = [1.0, 0.84, 0.48];
+            }
+            let intensity = obj.alpha.clamp(0.1, 1.0);
+            out.push(crate::textures::LightEmitter {
+                x: obj.x + cx,
+                y: obj.y + cy,
+                radius,
+                color: color.map(|c| c * intensity),
+            });
+            if out.len() >= 24 {
+                break;
+            }
+        }
+        out
+    }
+
     pub fn tiles(&self, dst: &mut Pixmap, grid: &Grid, rear: bool) {
         for (i, t) in grid.0.iter().enumerate() {
             for (slot, &frame) in t.sprites.iter().enumerate() {

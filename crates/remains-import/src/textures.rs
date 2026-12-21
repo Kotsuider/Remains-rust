@@ -110,6 +110,13 @@ impl Bitmap {
     }
 }
 
+pub struct LightEmitter {
+    pub x: f32,
+    pub y: f32,
+    pub radius: f32,
+    pub color: [f32; 3],
+}
+
 pub struct Textures {
     scenery: Option<crate::player::scenery::Scenery>,
     walls: HashMap<String, Bitmap>,
@@ -255,9 +262,15 @@ impl Textures {
             .walls
             .get(&grid.1.wall)
             .or_else(|| self.walls.get("tBackWall"));
+        let base_dark = (170 + grid.1.darkness).clamp(0, 255) as f32 / 255.0;
+        let back_dim = (1.0 - base_dark * 0.52).clamp(0.15, 1.0);
         for (i, t) in grid.0.iter().enumerate() {
             let tex = t.back.and_then(|key| self.images.get(&(true, key)));
-            let dim = if tex.is_some() { 0.62 } else { 0.40 };
+            let dim = if tex.is_some() {
+                (back_dim * 1.25).min(1.0)
+            } else {
+                back_dim * 0.82
+            };
             let Some(tex) = tex.or(wall) else { continue };
             let x0 = i % WIDTH * TILE;
             let y0 = i / WIDTH * TILE;
@@ -283,6 +296,22 @@ impl Textures {
             s.tiles(&mut dst, grid, true);
         }
         dst
+    }
+
+    /// Extract up to 24 tinted room light emitters from `back_*_l` decoration clips.
+    pub fn light_emitters(&self, grid: &Grid) -> Vec<LightEmitter> {
+        let tint = color_filter(&grid.1.color);
+        self.scenery
+            .as_ref()
+            .map_or_else(Vec::new, |s| s.light_emitters(grid))
+            .into_iter()
+            .map(|mut l| {
+                for (c, t) in l.color.iter_mut().zip(tint) {
+                    *c *= t;
+                }
+                l
+            })
+            .collect()
     }
 
     // @as3 partial fe.graph.Grafon.drawLoc | Material fills, back objects, layered stair and ladder clips. Border masks pending.

@@ -163,6 +163,7 @@ fn lift(tick: u64) -> remains_sim::Shelf {
 struct App {
     land: remains_import::Land,
     objects: std::collections::HashMap<remains_import::Coord, remains_sim::objects::Objects>,
+    lights: std::collections::HashMap<remains_import::Coord, remains_sim::lighting::LightMap>,
     textures: remains_import::Textures,
     origins: [remains_import::Coord; SCENARIOS.len()],
     room: remains_import::Coord,
@@ -187,10 +188,19 @@ struct App {
 impl App {
     fn show_room(&mut self) {
         self.camera.enter(self.world.sample(1.));
+        let grid = &self.land[&self.room].grid;
+        let eye = self.world.eye_pos();
+        let light = self
+            .lights
+            .entry(self.room)
+            .or_insert_with(|| remains_sim::lighting::LightMap::new(grid.1.black));
+        light.reveal_instant(grid, eye.x, eye.y);
         if let Some((window, gpu)) = &self.display {
             let (x, y) = self.room;
             let label = format!("{}   ROOM {x}-{y}", SCENARIOS[self.scenario].label);
-            gpu.set_room(&self.land[&self.room].grid, &label, &self.textures);
+            gpu.set_room(grid, &label, &self.textures);
+            gpu.update_fog(light.pixels());
+            light.take_dirty();
             window.request_redraw();
         }
     }
@@ -204,6 +214,10 @@ impl App {
         grid.2.clear();
         self.objects
             .insert(self.room, remains_sim::objects::Objects::spawn(grid));
+        self.lights.insert(
+            self.room,
+            remains_sim::lighting::LightMap::new(grid.1.black),
+        );
         self.scenario = index;
         let case = &SCENARIOS[index];
         let feel = self.world.feel();
@@ -296,6 +310,14 @@ impl App {
                 } else {
                     self.pose.tick(&self.world);
                     self.camera.tick(self.world.sample(1.));
+                    let eye = self.world.eye_pos();
+                    let grid = &self.land[&self.room].grid;
+                    let light = self
+                        .lights
+                        .entry(self.room)
+                        .or_insert_with(|| remains_sim::lighting::LightMap::new(grid.1.black));
+                    light.step_fade();
+                    light.cast(grid, eye.x, eye.y);
                 }
             }
         }
@@ -307,6 +329,11 @@ impl App {
         let t = (self.world.ticks as f64 + alpha) / HZ as f64;
         gpu.set_pose(&self.player, self.pose);
         gpu.update_objects(&self.objects[&self.room], alpha);
+        if let Some(light) = self.lights.get_mut(&self.room)
+            && light.take_dirty()
+        {
+            gpu.update_fog(light.pixels());
+        }
         let platform = if self.scenario == 6 && self.room == self.origins[6] {
             let from = lift(self.world.ticks.saturating_sub(1));
             let to = lift(self.world.ticks);
@@ -422,8 +449,9 @@ impl App {
             } else {
                 "CLASSIC"
             };
+            let rtx = if gpu.rtx { "   /   RTX" } else { "" };
             window.set_title(&format!(
-                "Remains Rust   /   {}   /   {:?} · {:?}   /   {mode}   /   {fps:.0} FPS   /   tick {}   /   {}",
+                "Remains Rust   /   {}   /   {:?} · {:?}   /   {mode}{rtx}   /   {fps:.0} FPS   /   tick {}   /   {}",
                 self.land[&self.room].name,
                 self.world.support(),
                 self.world.water(),
@@ -540,6 +568,12 @@ impl ApplicationHandler for App {
                         window.request_redraw();
                     }
                 }
+                KeyCode::Home if state.is_pressed() && !self.smoke => {
+                    if let Some((window, gpu)) = &mut self.display {
+                        gpu.rtx = !gpu.rtx;
+                        window.request_redraw();
+                    }
+                }
                 KeyCode::F12 if state.is_pressed() && !self.smoke => {
                     let next = if self.world.feel() == Feel::RESPONSIVE {
                         Feel::CLASSIC
@@ -631,6 +665,7 @@ fn run(smoke: bool) -> Result<(), String> {
     }
     let mut app = App {
         objects,
+        lights: std::collections::HashMap::new(),
         land,
         textures,
         player,

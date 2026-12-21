@@ -79,7 +79,9 @@ pub fn scene_data(grid: &remains_import::Grid, label: &str) -> Vec<u32> {
     }
     // Runtime object positions follow the tiles and six rows of glyphs.
     debug_assert_eq!(data.len(), OBJECT_OFFSET);
-    data.resize(OBJECT_OFFSET + 1 + 32 * 4, 0);
+    data.resize(LIGHTS_OFFSET + 1 + MAX_LIGHTS * 6, 0);
     data
 }
 pub const OBJECT_OFFSET: usize = 1200 + 6 * 384;
+pub const LIGHTS_OFFSET: usize = OBJECT_OFFSET + 1 + 32 * 4;
+pub const MAX_LIGHTS: usize = 24;

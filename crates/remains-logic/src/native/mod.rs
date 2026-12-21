@@ -54,6 +54,7 @@ pub(crate) fn lookup(name: &str, method: &str) -> Option<(Method, bool)> {
         ("Location", "budilo") => Some((location::location_budilo, false)),
         ("Location", "electroCheck") => Some((location::location_electro_check, false)),
         ("Location", "robocellActivate") => Some((location::location_robocell_activate, false)),
+        ("Location", "lighting") => Some((location::location_lighting, false)),
         ("Location", "lighting2") => Some((location::location_lighting2, false)),
         ("Location", "showSign") => Some((location::location_show_sign, false)),
         ("Location", "newGrenade") => Some((location::location_new_grenade, false)),

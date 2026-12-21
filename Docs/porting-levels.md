@@ -12,8 +12,8 @@
 |---:|---:|---:|---:|
 | [0](#level-0) | 32 | 32 | 0 |
 | [1](#level-1) | 525 | 525 | 0 |
-| [2](#level-2) | 191 | 13 | 1 |
-| [3](#level-3) | 104 | 3 | 1 |
+| [2](#level-2) | 191 | 14 | 1 |
+| [3](#level-3) | 104 | 4 | 1 |
 | [4](#level-4) | 69 | 1 | 1 |
 | [5](#level-5) | 107 | 1 | 0 |
 | [6](#level-6) | 122 | 5 | 0 |
@@ -719,7 +719,7 @@
 | `fe.loc.Location.earthQuake` L2997 | — | `fe.World.quake` (1) |
 | `fe.loc.Location.getDist` L3437 | — | `fe.loc.Location.getTile` (1) |
 | `fe.loc.Location.isLine` L2343 | — | `fe.loc.Location.getAbsTile` (1) |
-| `fe.loc.Location.lighting` L3071 | — | `fe.loc.Location.getAbsTile` (1) |
+| `fe.loc.Location.lighting` L3071 | Перенесено | `fe.loc.Location.getAbsTile` (1) |
 | `fe.loc.Location.remObj` L2276 | — | `fe.Pt.remVisual` (1) |
 | `fe.loc.Location.saveObjs` L3501 | — | `fe.Obj.save` (1) |
 | `fe.loc.Location.setDoor` L798 | В плане | `fe.loc.Location.addEnSpawn` (1), `fe.loc.Location.addSignPost` (1), `fe.loc.Location.setNoObj` (1) |
@@ -858,7 +858,7 @@
 | `fe.loc.Land.artStep` L1465 | — | `fe.loc.Land.artBabah` (2) |
 | `fe.loc.Location.buildLoc` L347 | Частично | `fe.graph.BackObj.BackObj` (2), `fe.loc.Location.addEnSpawn` (1), `fe.loc.Location.colorFilter` (1), `fe.loc.Tile.Tile` (0) |
 | `fe.loc.Location.createHealBonus` L3006 | — | `fe.Pt.addVisual` (1), `fe.loc.Bonus.Bonus` (2), `fe.loc.Location.addObj` (2) |
-| `fe.loc.Location.lightAll` L3057 | — | `fe.loc.Location.lighting` (2) |
+| `fe.loc.Location.lightAll` L3057 | Перенесено | `fe.loc.Location.lighting` (2) |
 | `fe.loc.Location.recalcWater` L2582 | — | `fe.graph.Grafon.drawWater` (2), `fe.loc.Location.getTile` (1) |
 | `fe.loc.Trap.die` L175 | — | `fe.loc.Location.remObj` (2) |
 | `fe.loc.Trap.remVisual` L138 | — | `fe.Obj.remVisual` (2) |

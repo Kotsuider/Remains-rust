@@ -191,6 +191,18 @@ fn placed_rooms(
                 if let Some(a) = e.try_get_attribute("wlevel")? {
                     water = a.unescape_value()?.parse::<i32>()?.max(0) as usize;
                 }
+                if let Some(a) = e.try_get_attribute("dark")? {
+                    grid.1.darkness = a.unescape_value()?.parse::<i32>().unwrap_or_default();
+                }
+                if let Some(a) = e.try_get_attribute("wopac")? {
+                    grid.1.water_opacity = a.unescape_value()?.parse::<f64>().unwrap_or_default();
+                }
+                if e.try_get_attribute("retdark")?.is_some() {
+                    grid.1.ret_dark = true;
+                }
+                if e.try_get_attribute("noblack")?.is_some() {
+                    grid.1.black = false;
+                }
             }
             Event::Empty(e) | Event::Start(e) if name.is_some() && e.name().as_ref() == b"obj" => {
                 if let Some(spawn) = objects::placement(&e, materials, mirror)? {

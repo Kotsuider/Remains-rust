@@ -19,8 +19,10 @@ pub struct Graphics {
     sprite: wgpu::Texture,
     water: wgpu::Texture,
     boxes: wgpu::Texture,
+    fog: wgpu::Texture,
     pose: Option<Pose>,
     pub textured: bool,
+    pub rtx: bool,
     pub adapter: String,
 }
 
@@ -136,6 +138,21 @@ impl Graphics {
             view_formats: &[],
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
         });
+        let fog = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("Fog of war (lightBmp)"),
+            size: wgpu::Extent3d {
+                width: remains_sim::lighting::LIGHT_WIDTH as u32,
+                height: remains_sim::lighting::LIGHT_HEIGHT as u32,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::R8Unorm,
+            view_formats: &[],
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        });
+        let fog_view = fog.create_view(&Default::default());
         let props = boxes.create_view(&Default::default());
         let liquid = water.create_view(&Default::default());
         let avatar = sprite.create_view(&Default::default());
@@ -183,6 +200,10 @@ impl Graphics {
                     binding: 5,
                     resource: wgpu::BindingResource::TextureView(&liquid),
                 },
+                wgpu::BindGroupEntry {
+                    binding: 7,
+                    resource: wgpu::BindingResource::TextureView(&fog_view),
+                },
             ],
         });
         Ok(Self {
@@ -198,8 +219,10 @@ impl Graphics {
             sprite,
             water,
             boxes,
+            fog,
             pose: None,
             textured: true,
+            rtx: false,
             adapter: adapter.get_info().name,
         })
     }
@@ -240,6 +263,19 @@ impl Graphics {
             bytemuck::cast_slice(&words),
         );
     }
+    pub fn update_fog(&self, pixels: &[u8]) {
+        self.queue.write_texture(
+            self.fog.as_image_copy(),
+            pixels,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(remains_sim::lighting::LIGHT_WIDTH as u32),
+                rows_per_image: Some(remains_sim::lighting::LIGHT_HEIGHT as u32),
+            },
+            self.fog.size(),
+        );
+    }
+
     pub fn set_room(&self, grid: &Grid, label: &str, textures: &Textures) {
         self.queue.write_texture(
             self.boxes.as_image_copy(),
@@ -275,6 +311,20 @@ impl Graphics {
             &self.tiles,
             0,
             bytemuck::cast_slice(&crate::hud::scene_data(grid, label)),
+        );
+        let lights = textures.light_emitters(grid);
+        let mut words = [0f32; 1 + crate::hud::MAX_LIGHTS * 6];
+        let count = lights.len().min(crate::hud::MAX_LIGHTS);
+        words[0] = count as f32;
+        for (i, l) in lights.iter().take(count).enumerate() {
+            let base = 1 + i * 6;
+            words[base..base + 6]
+                .copy_from_slice(&[l.x, l.y, l.radius, l.color[0], l.color[1], l.color[2]]);
+        }
+        self.queue.write_buffer(
+            &self.tiles,
+            (crate::hud::LIGHTS_OFFSET * 4) as u64,
+            bytemuck::cast_slice(&words),
         );
     }
 
@@ -325,7 +375,7 @@ impl Graphics {
             x,
             y,
             scale,
-            0.,
+            f32::from(self.rtx),
             platform[0],
             platform[1],
             platform[2],

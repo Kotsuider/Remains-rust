@@ -9,11 +9,11 @@
 | Состояние | Методов | Критерий |
 |---|---:|---|
 | Сверено | 6 | Есть проверка поведения против AIR |
-| Перенесено | 551 | Все известные ветки реализованы |
+| Перенесено | 553 | Все известные ветки реализованы |
 | Сгенерировано | 0 | Есть перевод тела на Rust. Подключение зависимостей и сверка учитываются отдельно |
 | Частично | 40 | Перенесена часть поведения |
 | В плане | 5 | Ближайшие задачи |
-| Без отметки | 1167 | Соответствие пока не указано |
+| Без отметки | 1165 | Соответствие пока не указано |
 
 ## Реализация
 
@@ -642,12 +642,12 @@
 | 1 | `fe.unit.Unit.blit` L2857 | Перенесено | [logic::unit_blit](../crates/remains-logic/src/native/units.rs#L527) | Copy the requested sprite-sheet frame cell into the unit's visual buffer. |
 | 1 | `fe.unit.Unit.checkShelf` L2707 | Сгенерировано | [logic::Unit_checkShelf](../crates/remains-logic/src/generated/block_09.rs#L785) | Native control flow with dynamic properties. |
 | 1 | `fe.unit.Unit.checkShelf` L2707 | Перенесено | [logic::unit_check_shelf](../crates/remains-logic/src/native/units.rs#L458) | Find the first supporting box shelf crossed by a vertical step. |
-| 1 | `fe.unit.Unit.checkShelf` L2707 | Частично | [sim::move_y](../crates/remains-sim/src/lib.rs#L676) | One-way object tops in AIR order, including moving supports. |
+| 1 | `fe.unit.Unit.checkShelf` L2707 | Частично | [sim::move_y](../crates/remains-sim/src/lib.rs#L766) | One-way object tops in AIR order, including moving supports. |
 | 1 | `fe.unit.Unit.checkTrig` L1497 | Сгенерировано | [logic::Unit_checkTrig](../crates/remains-logic/src/generated/block_09.rs#L5) | Native control flow with dynamic properties. |
 | 1 | `fe.unit.Unit.checkTrig` L1497 | Перенесено | [logic::unit_check_trig](../crates/remains-logic/src/native/units.rs#L199) | Check whether a unit's spawn trigger and eco flag permit activation. |
 | 1 | `fe.unit.Unit.collisionTile` L2562 | Сгенерировано | [logic::Unit_collisionTile](../crates/remains-logic/src/generated/block_09.rs#L621) | Native control flow with dynamic properties. |
 | 1 | `fe.unit.Unit.collisionTile` L2562 | Перенесено | [logic::unit_collision_tile](../crates/remains-logic/src/native/units.rs#L410) | Test whether a unit collides with a tile given an offset. |
-| 1 | `fe.unit.Unit.collisionTile` L2562 | Частично | [sim::blocked](../crates/remains-sim/src/lib.rs#L297) | Solid geometry only, no interactive objects. |
+| 1 | `fe.unit.Unit.collisionTile` L2562 | Частично | [sim::blocked](../crates/remains-sim/src/lib.rs#L348) | Solid geometry only, no interactive objects. |
 | 1 | `fe.unit.Unit.control` L1865 | Сгенерировано | [logic::Unit_control](../crates/remains-logic/src/generated/block_09.rs#L424) | Native control flow with dynamic properties. |
 | 1 | `fe.unit.Unit.control` L1865 | Перенесено | [logic::unit_control](../crates/remains-logic/src/native/units.rs#L315) | Default no-op unit control hook. |
 | 1 | `fe.unit.Unit.dopTest` L4054 | Сгенерировано | [logic::Unit_dopTest](../crates/remains-logic/src/generated/block_09.rs#L1300) | Native control flow with dynamic properties. |
@@ -686,14 +686,14 @@
 | 1 | `fe.unit.Unit.setPunchWeaponPos` L3288 | Перенесено | [logic::unit_set_punch_weapon_pos](../crates/remains-logic/src/native/units.rs#L598) | Position and orient a punch weapon relative to the unit. |
 | 1 | `fe.unit.Unit.setSkillParam` L3405 | Сгенерировано | [logic::Unit_setSkillParam](../crates/remains-logic/src/generated/block_09.rs#L1169) | Native control flow with dynamic properties. |
 | 1 | `fe.unit.Unit.setSkillParam` L3405 | Перенесено | [logic::unit_set_skill_param](../crates/remains-logic/src/native/units.rs#L624) | Apply XML skill stat and resistance modifiers to the unit. |
-| 1 | `fe.unit.Unit.setVisPos` L2963 | Частично | [client::set_pose](../crates/remains-client/src/graphics.rs#L200) | Foot anchor and facing, without camera effects. |
+| 1 | `fe.unit.Unit.setVisPos` L2963 | Частично | [client::set_pose](../crates/remains-client/src/graphics.rs#L229) | Foot anchor and facing, without camera effects. |
 | 1 | `fe.unit.Unit.setVisPos` L2963 | Сгенерировано | [logic::Unit_setVisPos](../crates/remains-logic/src/generated/block_09.rs#L1016) | Native control flow with dynamic properties. |
 | 1 | `fe.unit.Unit.setVisPos` L2963 | Перенесено | [logic::unit_set_vis_pos](../crates/remains-logic/src/native/units.rs#L551) | Sync the visual display object's position and facing scale with the unit. |
 | 1 | `fe.unit.Unit.setWeaponPos` L3280 | Сгенерировано | [logic::Unit_setWeaponPos](../crates/remains-logic/src/generated/block_09.rs#L1079) | Native control flow with dynamic properties. |
 | 1 | `fe.unit.Unit.setWeaponPos` L3280 | Перенесено | [logic::unit_set_weapon_pos](../crates/remains-logic/src/native/units.rs#L587) | Place default weapon and magic anchor points at the unit's center. |
 | 1 | `fe.unit.Unit.sit` L2508 | Сгенерировано | [logic::Unit_sit](../crates/remains-logic/src/generated/block_09.rs#L580) | Native control flow with dynamic properties. |
 | 1 | `fe.unit.Unit.sit` L2508 | Перенесено | [logic::unit_sit](../crates/remains-logic/src/native/units.rs#L385) | Toggle crouching state, swap hitbox dimensions, and update X1/X2/Y1 bounds. |
-| 1 | `fe.unit.Unit.sit` L2508 | Частично | [sim::control](../crates/remains-sim/src/lib.rs#L380) | Movement, dash and flight. Special abilities and equipment effects pending. |
+| 1 | `fe.unit.Unit.sit` L2508 | Частично | [sim::control](../crates/remains-sim/src/lib.rs#L431) | Movement, dash and flight. Special abilities and equipment effects pending. |
 | 1 | `fe.unit.Unit.sndFall` L2934 | Сгенерировано | [logic::Unit_sndFall](../crates/remains-logic/src/generated/block_09.rs#L1011) | Native control flow with dynamic properties. |
 | 1 | `fe.unit.Unit.sndFall` L2934 | Перенесено | [logic::unit_snd_fall](../crates/remains-logic/src/native/units.rs#L546) | Default no-op landing sound hook. |
 | 1 | `fe.unit.UnitAIRobot.jump` L577 | Сгенерировано | [logic::UnitAIRobot_jump](../crates/remains-logic/src/generated/block_14.rs#L5) | Native control flow with dynamic properties. |
@@ -1052,22 +1052,25 @@
 | 2 | `fe.graph.Grafon.drawBackWall` L706 | Частично | [import::backdrop](../crates/remains-import/src/textures.rs#L251) | Repeat the room wall or default concrete, excluding sky and cutout variants. |
 | 2 | `fe.graph.Grafon.drawWater` L921 | Частично | [import::water](../crates/remains-import/src/player/scenery.rs#L281) | Surface and submerged frames for each room type. Destruction updates pending. |
 | 2 | `fe.inter.Appear.colorToTransform` L290 | Частично | [import::palette](../crates/remains-import/src/player/mod.rs#L102) | Default RGB multipliers without the appearance editor. |
+| 2 | `fe.loc.Location.lighting` L3071 | Перенесено | [logic::location_lighting](../crates/remains-logic/src/native/location.rs#L1193) | Raycast tile visibility from an origin point and update `lightBmp`. |
+| 2 | `fe.loc.Location.lighting` L3071 | Перенесено | [sim::cast](../crates/remains-sim/src/lighting.rs#L69) | Grid-based raycast fog-of-war using tile opacity and water attenuation. |
 | 2 | `fe.loc.Tile.dec` L204 | Частично | [import::decode](../crates/remains-import/src/materials.rs#L195) | Tile codes and mirror variants. |
 | 2 | `fe.unit.Unit.checkStairs` L2579 | Частично | [sim::climb](../crates/remains-sim/src/terrain.rs#L89) | Ladder alignment, ascent, descent and release. |
-| 2 | `fe.unit.Unit.collisionAll` L2539 | Частично | [sim::blocked](../crates/remains-sim/src/lib.rs#L297) | Solid geometry only, no interactive objects. |
-| 2 | `fe.unit.Unit.forces` L1913 | Частично | [sim::forces](../crates/remains-sim/src/lib.rs#L305) | Gravity, flight drag and water. Perks pending. |
-| 2 | `fe.unit.UnitPlayer.forces` L710 | Частично | [sim::forces](../crates/remains-sim/src/lib.rs#L305) | Gravity, flight drag and water. Perks pending. |
+| 2 | `fe.unit.Unit.collisionAll` L2539 | Частично | [sim::blocked](../crates/remains-sim/src/lib.rs#L348) | Solid geometry only, no interactive objects. |
+| 2 | `fe.unit.Unit.forces` L1913 | Частично | [sim::forces](../crates/remains-sim/src/lib.rs#L356) | Gravity, flight drag and water. Perks pending. |
+| 2 | `fe.unit.UnitPlayer.forces` L710 | Частично | [sim::forces](../crates/remains-sim/src/lib.rs#L356) | Gravity, flight drag and water. Perks pending. |
 | 2 | `fe.unit.UnitPlayer.otherVisual` L4774 | Частично | [import::scene](../crates/remains-import/src/player/mod.rs#L203) | Colored layers and PipBuck attachment. Equipment pending. |
-| 2 | `fe.unit.UnitPlayer.sit` L2069 | Частично | [sim::control](../crates/remains-sim/src/lib.rs#L380) | Movement, dash and flight. Special abilities and equipment effects pending. |
+| 2 | `fe.unit.UnitPlayer.sit` L2069 | Частично | [sim::control](../crates/remains-sim/src/lib.rs#L431) | Movement, dash and flight. Special abilities and equipment effects pending. |
 | 2 | `fe.unit.UnitPon.setWeaponPos` L22 | Частично | [sim::weapon_anchor](../crates/remains-sim/src/pony.rs#L40) | Body and telekinetic anchors. No equipment rendering. |
 | 2 | `fe.unit.UnitPon.sndStep` L82 | Частично | [sim::step](../crates/remains-sim/src/pony.rs#L15) | Deterministic gait cues, before material and random variant selection. |
 | 3 | `fe.inter.Appear.setTransforms` L229 | Частично | [import::palette](../crates/remains-import/src/player/mod.rs#L102) | Default RGB multipliers without the appearance editor. |
 | 3 | `fe.loc.Location.buildLoc` L347 | Частично | [import::visit_rooms](../crates/remains-import/src/lib.rs#L132) | Room coordinates, tiles, backdrops, water and decoration placement. |
-| 3 | `fe.unit.Unit.unsit` L2530 | Частично | [sim::control](../crates/remains-sim/src/lib.rs#L380) | Movement, dash and flight. Special abilities and equipment effects pending. |
+| 3 | `fe.loc.Location.lightAll` L3057 | Перенесено | [sim::light_sources](../crates/remains-sim/src/lighting.rs#L207) | Illuminate around each light-emitting room object. |
+| 3 | `fe.unit.Unit.unsit` L2530 | Частично | [sim::control](../crates/remains-sim/src/lib.rs#L431) | Movement, dash and flight. Special abilities and equipment effects pending. |
 | 4 | `fe.unit.Unit.outLoc` L1880 | Частично | [sim::tick_land](../crates/remains-sim/src/travel.rs#L76) | Open XY exits only. Doors and scripted restrictions pending. |
 | 5 | `fe.inter.Camera.setZoom` L104 | Частично | [client::cycle](../crates/remains-client/src/camera.rs#L28) | Native view, cover and fit using the logical stage. No menu persistence. |
 | 6 | `fe.graph.Grafon.drawLoc` L355 | Частично | [import::lights](../crates/remains-import/src/player/scenery.rs#L229) | Static light overlays from the corresponding back_*_l clips. No dynamic occlusion. |
-| 6 | `fe.graph.Grafon.drawLoc` L355 | Частично | [import::compose](../crates/remains-import/src/textures.rs#L289) | Material fills, back objects, layered stair and ladder clips. Border masks pending. |
+| 6 | `fe.graph.Grafon.drawLoc` L355 | Частично | [import::compose](../crates/remains-import/src/textures.rs#L295) | Material fills, back objects, layered stair and ladder clips. Border masks pending. |
 | 6 | `fe.inter.Camera.calc` L162 | Частично | [client::tick](../crates/remains-client/src/camera.rs#L18) | Player tracking, small upward motion damping and vertical offset. Aim and shake pending. |
 | 6 | `fe.inter.Camera.setLoc` L70 | Частично | [client::enter](../crates/remains-client/src/camera.rs#L12) | Recenter at spawn and room transitions. The opening land uses fixed dimensions. |
 | 6 | `fe.loc.Box.checkWater` L1136 | Частично | [sim::tick](../crates/remains-sim/src/objects.rs#L43) | Physical motion, excluding levitation, damage and effects. |
@@ -1076,20 +1079,20 @@
 | 7 | `fe.unit.UnitPlayer.animate` L4142 | Частично | [client::advance](../crates/remains-client/src/animation.rs#L43) | Locomotion and stance changes. No combat, aim or idle variants. |
 | 10 | `fe.unit.Unit.checkWater` L2621 | Частично | [sim::check_water](../crates/remains-sim/src/terrain.rs#L17) | Two immersion probes. Oxygen and hazards pending. |
 | 15 | `fe.loc.Land.gotoLoc` L1263 | Частично | [sim::tick_land](../crates/remains-sim/src/travel.rs#L76) | Open XY exits only. Doors and scripted restrictions pending. |
-| 15 | `fe.unit.Unit.run` L2027 | Частично | [sim::run](../crates/remains-sim/src/lib.rs#L550) | Substeps and axis resolution for the player. |
-| 15 | `fe.unit.Unit.step` L1759 | Частично | [sim::tick](../crates/remains-sim/src/lib.rs#L200) | Fixed player tick only, no entity scheduling or effects. |
+| 15 | `fe.unit.Unit.run` L2027 | Частично | [sim::run](../crates/remains-sim/src/lib.rs#L640) | Substeps and axis resolution for the player. |
+| 15 | `fe.unit.Unit.step` L1759 | Частично | [sim::tick](../crates/remains-sim/src/lib.rs#L239) | Fixed player tick only, no entity scheduling or effects. |
 | 15 | `fe.unit.UnitPlayer.outLoc` L540 | Частично | [sim::tick_land](../crates/remains-sim/src/travel.rs#L76) | Open XY exits only. Doors and scripted restrictions pending. |
 | 17 | `fe.unit.UnitPlayer.UnitPlayer` L329 | Частично | [import::load](../crates/remains-import/src/player/mod.rs#L275) | Base visual only, loaded from the local SWF. |
 | 18 | `fe.loc.Box.Box` L118 | Частично | [import::definition](../crates/remains-import/src/objects.rs#L33) | Physical definitions. Container contents and scripts pending. |
 | 18 | `fe.loc.Box.step` L534 | Частично | [sim::tick](../crates/remains-sim/src/objects.rs#L43) | Physical motion, excluding levitation, damage and effects. |
-| 18 | `fe.unit.UnitPlayer.control` L2078 | Частично | [sim::control](../crates/remains-sim/src/lib.rs#L380) | Movement, dash and flight. Special abilities and equipment effects pending. |
+| 18 | `fe.unit.UnitPlayer.control` L2078 | Частично | [sim::control](../crates/remains-sim/src/lib.rs#L431) | Movement, dash and flight. Special abilities and equipment effects pending. |
 | 18 | `fe.unit.UnitPlayer.control` L2078 | Частично | [sim::climb](../crates/remains-sim/src/terrain.rs#L89) | Ladder alignment, ascent, descent and release. |
 | 19 | `fe.loc.Location.createObj` L1966 | Частично | [import::placement](../crates/remains-import/src/objects.rs#L75) | Fixed XML placements of Box objects. |
 | 19 | `fe.loc.Location.preStep` L2187 | Частично | [sim::spawn](../crates/remains-sim/src/objects.rs#L190) | Settle the room before the first visible frame. |
-| 19 | `fe.loc.Location.step` L3301 | Частично | [sim::step_objects](../crates/remains-sim/src/lib.rs#L227) | Resolve the player's weight before stepping boxes. |
-| 19 | `fe.unit.UnitPlayer.actions` L891 | Частично | [sim::actions](../crates/remains-sim/src/lib.rs#L343) | Dash cooldown and movement stamina. |
+| 19 | `fe.loc.Location.step` L3301 | Частично | [sim::step_objects](../crates/remains-sim/src/lib.rs#L271) | Resolve the player's weight before stepping boxes. |
+| 19 | `fe.unit.UnitPlayer.actions` L891 | Частично | [sim::actions](../crates/remains-sim/src/lib.rs#L394) | Dash cooldown and movement stamina. |
 | 22 | `fe.loc.Land.buildSpecifLand` L662 | Частично | [import::placed_rooms](../crates/remains-import/src/lib.rs#L141) | Fixed opening rooms. No procedural generation. |
-| 26 | `fe.World.step` L1225 | Частично | [sim::tick](../crates/remains-sim/src/lib.rs#L200) | Fixed player tick only, no entity scheduling or effects. |
+| 26 | `fe.World.step` L1225 | Частично | [sim::tick](../crates/remains-sim/src/lib.rs#L239) | Fixed player tick only, no entity scheduling or effects. |
 
 ## В плане
 
@@ -1416,12 +1419,12 @@
 
 </details>
 
-<details><summary>fe.loc.Location (31/74)</summary>
+<details><summary>fe.loc.Location (33/74)</summary>
 
 - **Частично** — `buildLoc`, `createObj`, `preStep`, `step`
-- **Перенесено** — `addPlayer`, `colorFilter`, `addSignPost`, `addEnSpawn`, `setNoObj`, `mainFrame`, `setKolEn`, `randomUnit`, `randomCid`, `resetUnits`, `isAct`, `getTile`, `getAbsTile`, `collisionUnit`, `insKontur`, `uslKontur`, `uslPontur`, `uslBontur`, `testTile`, `drawMapObj`, `budilo`, `electroCheck`, `robocellActivate`, `lighting2`, `showSign`, `newGrenade`, `remGrenade`
+- **Перенесено** — `addPlayer`, `colorFilter`, `addSignPost`, `addEnSpawn`, `setNoObj`, `mainFrame`, `setKolEn`, `randomUnit`, `randomCid`, `resetUnits`, `isAct`, `getTile`, `getAbsTile`, `collisionUnit`, `insKontur`, `uslKontur`, `uslPontur`, `uslBontur`, `testTile`, `drawMapObj`, `budilo`, `electroCheck`, `robocellActivate`, `lightAll`, `lighting`, `lighting2`, `showSign`, `newGrenade`, `remGrenade`
 - **В плане** — `setDoor`, `setObjects`
-- **Без отметки** — `Location`, `setRandomUnits`, `putRandomLoot`, `createUnit`, `createPhoenix`, `createTransmitter`, `createSur`, `createHidden`, `createClouds`, `createCheck`, `createExit`, `createDoorProb`, `createXpBonuses`, `reactivate`, `out`, `addObj`, `remObj`, `isLine`, `tileKontur`, `hitTile`, `dieTile`, `rebuild`, `recalcWater`, `drawMap`, `allAct`, `signal`, `allon`, `alloff`, `enemySpawn`, `waveSpawn`, `earthQuake`, `createHealBonus`, `gwalls`, `lightAll`, `lighting`, `takeXP`, `stepInvis`, `getAll`, `openAllPrize`, `getDist`, `saveObjs`
+- **Без отметки** — `Location`, `setRandomUnits`, `putRandomLoot`, `createUnit`, `createPhoenix`, `createTransmitter`, `createSur`, `createHidden`, `createClouds`, `createCheck`, `createExit`, `createDoorProb`, `createXpBonuses`, `reactivate`, `out`, `addObj`, `remObj`, `isLine`, `tileKontur`, `hitTile`, `dieTile`, `rebuild`, `recalcWater`, `drawMap`, `allAct`, `signal`, `allon`, `alloff`, `enemySpawn`, `waveSpawn`, `earthQuake`, `createHealBonus`, `gwalls`, `takeXP`, `stepInvis`, `getAll`, `openAllPrize`, `getDist`, `saveObjs`
 
 </details>
 

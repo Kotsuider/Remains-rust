@@ -1,4 +1,5 @@
 //! Deterministic stepping, independent of windowing and wall-clock time.
+pub mod lighting;
 pub mod objects;
 mod pers;
 pub mod pony;
@@ -290,6 +291,13 @@ impl World {
     }
     pub fn height(&self) -> f64 {
         self.body.height
+    }
+    /// Eye position used for `Location.lighting` raycasting (`gg.X + storona*12, Y1 + stayY*0.247`).
+    pub fn eye_pos(&self) -> Point {
+        Point {
+            x: self.body.pos.x + f64::from(self.body.facing) * 12.,
+            y: (self.body.pos.y - self.body.height) + self.body.stats.height * 0.247,
+        }
     }
     pub fn support(&self) -> Support {
         self.body.support

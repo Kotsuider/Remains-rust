@@ -39,6 +39,16 @@ impl Tile {
     pub fn top(self, row: usize) -> f64 {
         (row as f64 + f64::from(self.quarter) * 0.25) * CELL
     }
+
+    /// Light opacity matching `Tile.inForm` / `Tile.setZForm`: full solid blocks are opaque (`1.0`).
+    #[inline]
+    pub fn opacity(self) -> f64 {
+        if self.phis > 0 && self.quarter == 0 {
+            1.0
+        } else {
+            0.0
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -52,14 +62,35 @@ pub struct Shelf {
     pub top: f64,
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct RoomArt {
     pub template: classes::Room,
     pub boxes: Vec<BoxSpawn>,
     pub wall: String,
     pub color: String,
     pub water_kind: usize,
+    pub darkness: i32,
+    pub black: bool,
+    pub ret_dark: bool,
+    pub water_opacity: f64,
     pub decorations: Vec<Decoration>,
+}
+
+impl Default for RoomArt {
+    fn default() -> Self {
+        Self {
+            template: classes::Room::default(),
+            boxes: Vec::new(),
+            wall: String::new(),
+            color: String::new(),
+            water_kind: 0,
+            darkness: 0,
+            black: true,
+            ret_dark: false,
+            water_opacity: 0.0,
+            decorations: Vec::new(),
+        }
+    }
 }
 
 #[derive(Clone, Debug)]

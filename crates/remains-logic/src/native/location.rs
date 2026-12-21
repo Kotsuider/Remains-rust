@@ -1189,6 +1189,144 @@ pub(crate) fn location_rem_grenade(c: &Runtime, me: V, args: &[V]) -> Result<V> 
     Ok(U)
 }
 
+// @as3 ported fe.loc.Location.lighting | Raycast tile visibility from an origin point and update `lightBmp`.
+pub(crate) fn location_lighting(c: &Runtime, me: V, args: &[V]) -> Result<V> {
+    if !get_bool(c, &me, "active")? {
+        return Ok(U);
+    }
+    let mut ox = arg_i32(c, args, 0, -10_000) as f64;
+    let mut oy = arg_i32(c, args, 1, -10_000) as f64;
+    let mut dist_inner = arg_i32(c, args, 2, -1) as f64;
+    let mut dist_outer = arg_i32(c, args, 3, -1) as f64;
+    if dist_inner < 0.0 {
+        dist_inner = get_num(c, &me, "lDist1")?;
+    }
+    if dist_outer < 0.0 {
+        dist_outer = get_num(c, &me, "lDist2")?;
+    }
+    if ox == -10_000.0 {
+        let gg = c.get(me.clone(), "gg")?;
+        ox = get_num(c, &gg, "X")? + get_num(c, &gg, "storona")? * 12.0;
+        oy = get_num(c, &gg, "Y1")? + get_num(c, &gg, "stayY")? * 0.247;
+    }
+    set_prop(c, &me, "relight_t", N(10.0))?;
+
+    let space_x = get_num(c, &me, "spaceX")? as i32;
+    let space_y = get_num(c, &me, "spaceY")? as i32;
+    let ret_dark = get_bool(c, &me, "retDark")?;
+    let opac_water = get_num(c, &me, "opacWater")?;
+    let space = c.get(me.clone(), "space")?;
+    let tile_cls = c.class("Tile");
+    let tile_x = get_num(c, &tile_cls, "tileX")?;
+    let tile_y = get_num(c, &tile_cls, "tileY")?;
+    let light_bmp = c.get(c.get(me.clone(), "grafon")?, "lightBmp")?;
+    let direct_bmp = matches!(light_bmp, Id(id) if {
+        let rows = c.rows.borrow();
+        rows.get(id).is_some_and(|r| r.class == "BitmapData" && !r.props.contains_key("setPixel32"))
+    });
+    let outer_sq = dist_outer * dist_outer;
+    let span = dist_outer - dist_inner;
+
+    let write_light_px = |cx: i32, cy: i32, tile: &V| -> Result<()> {
+        let mut visi = get_num(c, tile, "visi")? + 0.1;
+        let t_visi = get_num(c, tile, "t_visi")?;
+        if visi > t_visi {
+            visi = t_visi;
+        }
+        set_prop(c, tile, "visi", N(visi))?;
+        let pixel = light_alpha_pixel(visi);
+        if direct_bmp && let Id(bmp_id) = light_bmp {
+            c.write_pixel(bmp_id, cx, cy + 1, pixel as i64 as u32, true);
+        } else {
+            c.call(
+                light_bmp.clone(),
+                "setPixel32",
+                vec![N(cx as f64), N((cy + 1) as f64), N(pixel)],
+            )?;
+        }
+        Ok(())
+    };
+
+    for cx in 1..space_x {
+        let col_arr = c.get(space.clone(), &cx.to_string())?;
+        for cy in 1..space_y {
+            c.tick()?;
+            let tile = c.get(col_arr.clone(), &cy.to_string())?;
+            let visi = get_num(c, &tile, "visi")?;
+            if !ret_dark && visi >= 1.0 {
+                continue;
+            }
+            let dx = cx as f64 * tile_x - ox;
+            let mut dy = cy as f64 * tile_y - oy;
+            let dist_sq = dx * dx + dy * dy;
+            if dist_sq >= outer_sq {
+                if ret_dark {
+                    let t_visi = get_num(c, &tile, "t_visi")?;
+                    if t_visi > 0.0 {
+                        set_prop(c, &tile, "t_visi", N((t_visi - 0.025).max(0.0)))?;
+                        write_light_px(cx, cy, &tile)?;
+                    }
+                }
+                continue;
+            }
+            let dist = dist_sq.sqrt();
+            let mut target = if dist <= dist_inner {
+                1.0
+            } else {
+                (dist_outer - dist) / span
+            };
+            if dx.abs() == dy.abs() {
+                dy += 1.0;
+            }
+            let (sx, sy, steps) = if dx.abs() >= dy.abs() {
+                let sx = if dx > 0.0 { tile_x } else { -tile_x };
+                let sy = if dx > 0.0 {
+                    dy / dx * tile_y
+                } else {
+                    -dy / dx * tile_y
+                };
+                (sx, sy, (dx / sx) as i32)
+            } else {
+                let sy = if dy > 0.0 { tile_y } else { -tile_y };
+                let sx = if dy > 0.0 {
+                    dx / dy * tile_x
+                } else {
+                    -dx / dy * tile_x
+                };
+                (sx, sy, (dy / sy) as i32)
+            };
+            for s in 1..=steps {
+                let sample = location_get_abs_tile(
+                    c,
+                    me.clone(),
+                    &[N(ox + s as f64 * sx), N(oy + s as f64 * sy)],
+                )?;
+                let mut opac = get_num(c, &sample, "opac")?;
+                if opac_water > 0.0 && get_num(c, &sample, "water")? > 0.0 && opac_water > opac {
+                    opac = opac_water;
+                }
+                if opac > 0.0 {
+                    target -= opac;
+                    if target <= 0.0 {
+                        target = 0.0;
+                        break;
+                    }
+                }
+            }
+            let target = target.min(1.0);
+            if target > visi + 0.01 {
+                set_prop(c, &tile, "t_visi", N(target))?;
+                write_light_px(cx, cy, &tile)?;
+            } else if ret_dark && target < visi - 0.01 {
+                let next = (get_num(c, &tile, "t_visi")? - 0.025).max(target);
+                set_prop(c, &tile, "t_visi", N(next))?;
+                write_light_px(cx, cy, &tile)?;
+            }
+        }
+    }
+    Ok(U)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1987,5 +2125,30 @@ mod tests {
             cl.items(cl.get(ll, "grenades").unwrap(), true).unwrap(),
             vec![Null; 10]
         );
+    }
+
+    #[test]
+    fn test_location_lighting_blocks_behind_wall() {
+        let c = Runtime::default();
+        let (loc, tiles) = make_grid_loc(&c, 8, 5);
+        let tile_cls = c.class("Tile");
+        set_prop(&c, &tile_cls, "tileX", N(40.0)).unwrap();
+        set_prop(&c, &tile_cls, "tileY", N(40.0)).unwrap();
+        let bmp = c.bitmap(9, 8, 0xff00_0000).unwrap();
+        let grafon = c.object(&[("lightBmp", bmp.clone())]);
+        set_prop(&c, &loc, "active", B(true)).unwrap();
+        set_prop(&c, &loc, "lDist1", N(120.0)).unwrap();
+        set_prop(&c, &loc, "lDist2", N(400.0)).unwrap();
+        set_prop(&c, &loc, "grafon", grafon).unwrap();
+        for tile in &tiles[4] {
+            set_prop(&c, tile, "opac", N(1.0)).unwrap();
+        }
+        location_lighting(&c, loc, &[N(80.0), N(80.0)]).unwrap();
+        assert!(get_num(&c, &tiles[2][2], "t_visi").unwrap() > 0.9);
+        assert!(get_num(&c, &tiles[2][2], "visi").unwrap() > 0.0);
+        assert_eq!(get_num(&c, &tiles[6][2], "t_visi").unwrap(), 0.0);
+        let px = c.pixels(&bmp).unwrap();
+        assert!(px[3 * 9 + 2] < 0xff00_0000);
+        assert_eq!(px[3 * 9 + 6], 0xff00_0000);
     }
 }
