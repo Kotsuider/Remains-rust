@@ -1,0 +1,528 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod graphics;
+mod hud;
+
+use graphics::Graphics;
+use remains_sim::{Clock, HZ, Input, Point, World};
+use std::{
+    collections::HashSet,
+    env,
+    path::PathBuf,
+    sync::Arc,
+    time::{Duration, Instant},
+};
+use winit::{
+    application::ApplicationHandler,
+    dpi::PhysicalSize,
+    event::{KeyEvent, WindowEvent},
+    event_loop::{ActiveEventLoop, ControlFlow, EventLoop},
+    keyboard::{KeyCode, PhysicalKey},
+    window::{Window, WindowId},
+};
+
+#[derive(Default)]
+struct Controls {
+    held: HashSet<KeyCode>,
+    pressed: HashSet<KeyCode>,
+}
+
+impl Controls {
+    fn key(&mut self, key: KeyCode, down: bool) {
+        if down {
+            if self.held.insert(key) {
+                self.pressed.insert(key);
+            }
+        } else {
+            self.held.remove(&key);
+        }
+    }
+    fn consume(&mut self) -> Input {
+        use KeyCode::*;
+        let active = |a, b| {
+            [a, b]
+                .iter()
+                .any(|k| self.held.contains(k) || self.pressed.contains(k)) as i8
+        };
+        let input = Input {
+            horizontal: active(KeyD, ArrowRight) - active(KeyA, ArrowLeft),
+            up: self.held.contains(&KeyE) || self.pressed.contains(&KeyE),
+            jump: active(KeyW, ArrowUp) != 0,
+            down: active(KeyS, ArrowDown) != 0,
+            reset: self.pressed.contains(&KeyR),
+        };
+        self.pressed.clear();
+        input
+    }
+}
+
+struct Scenario {
+    name: &'static str,
+    label: &'static str,
+    start: Point,
+}
+
+const SCENARIOS: [Scenario; 4] = [
+    Scenario {
+        name: remains_import::ROOM,
+        label: "F1 / TUTORIAL",
+        start: Point { x: 220., y: 300. },
+    },
+    Scenario {
+        name: "room_2_1",
+        label: "F2 / SLOPES",
+        start: Point { x: 980., y: 470. },
+    },
+    Scenario {
+        name: "room_4_1",
+        label: "F3 / WATER",
+        start: Point { x: 460., y: 410. },
+    },
+    Scenario {
+        name: remains_import::ROOM,
+        label: "F4 / LADDER",
+        start: Point { x: 1420., y: 630. },
+    },
+];
+
+struct App {
+    grids: Vec<remains_import::Grid>,
+    scenario: usize,
+    display: Option<(Arc<Window>, Graphics)>,
+    world: World,
+    clock: Clock,
+    controls: Controls,
+    last: Instant,
+    stats: Instant,
+    frames: u64,
+    paused: bool,
+    focused: bool,
+    minimized: bool,
+    smoke: bool,
+    error: Option<String>,
+}
+
+impl App {
+    fn select(&mut self, index: usize) {
+        self.scenario = index;
+        let case = &SCENARIOS[index];
+        self.world = World::at(case.start);
+        self.clock = Clock::default();
+        self.reset_time();
+        if let Some((window, gpu)) = &self.display {
+            gpu.set_room(&self.grids[index], case.label);
+            window.request_redraw();
+        }
+    }
+
+    fn running(&self) -> bool {
+        self.smoke || (!self.paused && self.focused && !self.minimized)
+    }
+
+    fn reset_time(&mut self) {
+        self.controls = Controls::default();
+        self.last = Instant::now();
+        self.stats = self.last;
+        self.frames = 0;
+    }
+
+    fn fail(&mut self, events: &ActiveEventLoop, reason: String) {
+        self.error = Some(reason);
+        events.exit();
+    }
+
+    fn render(&mut self, events: &ActiveEventLoop) {
+        let now = Instant::now();
+        let running = self.running();
+        if running {
+            for _ in 0..self.clock.advance(now - self.last) {
+                let input = if self.smoke {
+                    match self.scenario {
+                        1 if self.world.ticks >= 8 => Input {
+                            horizontal: 1,
+                            ..Default::default()
+                        },
+                        3 if self.world.ticks >= 10 => Input {
+                            up: true,
+                            ..Default::default()
+                        },
+                        _ => Input::default(),
+                    }
+                } else {
+                    self.controls.consume()
+                };
+                self.world.tick(&self.grids[self.scenario], input);
+            }
+        }
+        self.last = now;
+        let alpha = self.clock.alpha();
+        let Some((window, gpu)) = &self.display else {
+            return;
+        };
+        let t = (self.world.ticks as f64 + alpha) / HZ as f64;
+        match gpu.draw(
+            self.world.sample(alpha),
+            self.world.height() as f32,
+            t as f32,
+            !running,
+        ) {
+            Ok(true) => self.frames += 1,
+            Ok(false) => {
+                window.request_redraw();
+                return;
+            }
+            Err(e) => {
+                self.fail(events, e);
+                return;
+            }
+        }
+        let elapsed = now - self.stats;
+        if self.smoke && self.world.ticks >= u64::from(HZ) && self.frames >= 2 {
+            use remains_sim::{Support, Water};
+            let point = self.world.sample(1.);
+            let ok = match self.scenario {
+                0 => self.world.support() == Support::Solid && point.y == 320.,
+                1 => {
+                    self.world.support() == Support::Slope
+                        && (point.x + point.y - 1520.).abs() < 1e-6
+                }
+                2 => self.world.water() == Water::Swimming,
+                3 => self.world.support() == Support::Ladder && point.x == 1415.,
+                _ => false,
+            };
+            let report = format!(
+                "{}: {:?} {:?}, {point:?}, {} ticks, {} frames, {}",
+                SCENARIOS[self.scenario].label,
+                self.world.support(),
+                self.world.water(),
+                self.world.ticks,
+                self.frames,
+                gpu.adapter
+            );
+            if !ok {
+                self.fail(events, report);
+                return;
+            }
+            eprintln!("OK {report}");
+            if self.scenario + 1 < SCENARIOS.len() {
+                self.select(self.scenario + 1);
+            } else {
+                events.exit();
+            }
+            return;
+        }
+        if !self.smoke && (elapsed >= Duration::from_secs(1) || !running) {
+            let fps = self.frames as f64 / elapsed.as_secs_f64().max(0.001);
+            window.set_title(&format!(
+                "Remains Rust   /   {}   /   {:?} · {:?}   /   {fps:.0} FPS   /   tick {}   /   {}",
+                SCENARIOS[self.scenario].name,
+                self.world.support(),
+                self.world.water(),
+                self.world.ticks,
+                gpu.adapter
+            ));
+            self.frames = 0;
+            self.stats = now;
+        }
+    }
+}
+
+impl ApplicationHandler for App {
+    fn resumed(&mut self, events: &ActiveEventLoop) {
+        if self.display.is_some() {
+            return;
+        }
+        let attrs = Window::default_attributes()
+            .with_title("Remains Rust")
+            .with_inner_size(PhysicalSize::new(1280, 800))
+            .with_min_inner_size(PhysicalSize::new(640, 400))
+            .with_active(!self.smoke);
+        let window = match events.create_window(attrs) {
+            Ok(w) => Arc::new(w),
+            Err(e) => return self.fail(events, e.to_string()),
+        };
+        match pollster::block_on(Graphics::new(
+            window.clone(),
+            &self.grids[self.scenario],
+            SCENARIOS[self.scenario].label,
+        )) {
+            Ok(gpu) => {
+                self.display = Some((window, gpu));
+                self.reset_time();
+            }
+            Err(e) => self.fail(events, e),
+        }
+    }
+
+    fn window_event(&mut self, events: &ActiveEventLoop, _: WindowId, event: WindowEvent) {
+        match event {
+            WindowEvent::CloseRequested => events.exit(),
+            WindowEvent::Focused(focus) => {
+                self.focused = focus;
+                self.reset_time();
+                if let Some((w, _)) = &self.display {
+                    w.request_redraw();
+                }
+            }
+            WindowEvent::Resized(size) => {
+                let minimized = size.width == 0 || size.height == 0;
+                if minimized != self.minimized {
+                    self.minimized = minimized;
+                    self.reset_time();
+                }
+                if let Some((w, gpu)) = &mut self.display {
+                    gpu.resize(size.width, size.height);
+                    if !minimized {
+                        w.request_redraw();
+                    }
+                }
+            }
+            WindowEvent::KeyboardInput {
+                event:
+                    KeyEvent {
+                        physical_key: PhysicalKey::Code(key),
+                        state,
+                        repeat: false,
+                        ..
+                    },
+                is_synthetic: false,
+                ..
+            } => match key {
+                KeyCode::Escape if state.is_pressed() => events.exit(),
+                KeyCode::F1 | KeyCode::F2 | KeyCode::F3 | KeyCode::F4
+                    if state.is_pressed() && !self.smoke =>
+                {
+                    self.select(match key {
+                        KeyCode::F1 => 0,
+                        KeyCode::F2 => 1,
+                        KeyCode::F3 => 2,
+                        _ => 3,
+                    });
+                }
+                KeyCode::Space if state.is_pressed() => {
+                    self.paused = !self.paused;
+                    self.reset_time();
+                    if let Some((w, _)) = &self.display {
+                        w.request_redraw();
+                    }
+                }
+                _ if self.running() && !self.smoke => self.controls.key(key, state.is_pressed()),
+                _ => (),
+            },
+            WindowEvent::RedrawRequested if !self.minimized => self.render(events),
+            _ => (),
+        }
+    }
+
+    fn about_to_wait(&mut self, _events: &ActiveEventLoop) {
+        if self.running()
+            && let Some((w, _)) = &self.display
+        {
+            w.request_redraw();
+        }
+    }
+}
+
+fn run(smoke: bool) -> Result<(), String> {
+    let mut args = env::args_os().skip(1);
+    let mut root = env::current_exe().map_err(|e| e.to_string())?;
+    root.pop();
+    while let Some(arg) = args.next() {
+        if arg == "--game-dir" {
+            root = PathBuf::from(args.next().ok_or("Укажите каталог после --game-dir")?);
+        } else if arg != "--smoke-test" {
+            return Err(format!("Неизвестный аргумент {arg:?}"));
+        }
+    }
+    let grids = remains_import::load_begin(&root, &SCENARIOS.map(|s| s.name)).map_err(|e| {
+        format!(
+            "{}\n{e}\nПоместите RemainsRust.exe рядом с Remains.exe и проверьте файлы игры.",
+            root.display()
+        )
+    })?;
+    let events = EventLoop::new().map_err(|e| e.to_string())?;
+    events.set_control_flow(ControlFlow::Wait);
+    let mut app = App {
+        grids,
+        scenario: 0,
+        display: None,
+        world: World::at(SCENARIOS[0].start),
+        clock: Clock::default(),
+        controls: Controls::default(),
+        last: Instant::now(),
+        stats: Instant::now(),
+        frames: 0,
+        paused: false,
+        focused: true,
+        minimized: false,
+        smoke,
+        error: None,
+    };
+    events.run_app(&mut app).map_err(|e| e.to_string())?;
+    if let Some(e) = app.error {
+        return Err(e);
+    }
+    if smoke
+        && (app.scenario + 1 != SCENARIOS.len()
+            || app.world.ticks < u64::from(HZ)
+            || app.frames < 2)
+    {
+        return Err("Проверка прервана".into());
+    }
+    Ok(())
+}
+
+fn main() {
+    let smoke = env::args_os().any(|a| a == "--smoke-test");
+    if let Err(e) = run(smoke) {
+        eprintln!("{e}");
+        if !smoke {
+            use windows_sys::Win32::UI::WindowsAndMessaging::{MB_ICONERROR, MessageBoxW};
+            let msg: Vec<u16> = e.encode_utf16().chain([0]).collect();
+            // Both UTF-16 strings are NUL-terminated and live until the dialog returns.
+            unsafe {
+                MessageBoxW(
+                    std::ptr::null_mut(),
+                    msg.as_ptr(),
+                    windows_sys::w!("Remains Rust"),
+                    MB_ICONERROR,
+                );
+            }
+        }
+        std::process::exit(1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn brief_tap_reaches_one_tick_and_held_key_repeats() {
+        let mut c = Controls::default();
+        c.key(KeyCode::KeyA, true);
+        c.key(KeyCode::KeyA, false);
+        assert_eq!(c.consume().horizontal, -1);
+        assert_eq!(c.consume().horizontal, 0);
+        c.key(KeyCode::ArrowRight, true);
+        c.key(KeyCode::KeyR, true);
+        assert!(c.consume().reset);
+        let next = c.consume();
+        assert!(!next.reset);
+        assert_eq!(next.horizontal, 1);
+    }
+
+    #[test]
+    #[ignore = "requires REMAINS_GAME pointing to the base installation"]
+    fn installed_tutorial_route() {
+        let root = PathBuf::from(env::var_os("REMAINS_GAME").unwrap());
+        let grid = remains_import::load(&root).unwrap();
+        let mut w = World::default();
+        let right = Input {
+            horizontal: 1,
+            ..Default::default()
+        };
+        for _ in 0..40 {
+            w.tick(&grid, right);
+        }
+        assert_eq!(w.sample(1.).x, 335.);
+        for _ in 0..65 {
+            w.tick(
+                &grid,
+                Input {
+                    down: true,
+                    ..right
+                },
+            );
+        }
+        assert_eq!(w.height(), 35.);
+        for _ in 0..18 {
+            w.tick(&grid, right);
+        }
+        for _ in 0..8 {
+            w.tick(&grid, Input::default());
+        }
+        let p = w.sample(1.);
+        assert_eq!(w.height(), 70.);
+        assert!((665.0..=735.).contains(&p.x), "{p:?}");
+        assert_eq!(w.support(), remains_sim::Support::Shelf);
+        w.tick(
+            &grid,
+            Input {
+                down: true,
+                jump: true,
+                ..Default::default()
+            },
+        );
+        for _ in 0..40 {
+            w.tick(&grid, Input::default());
+        }
+        assert_eq!(w.sample(1.).y, 640.);
+        assert_eq!(w.support(), remains_sim::Support::Solid);
+    }
+
+    #[test]
+    #[ignore = "requires REMAINS_GAME pointing to the base installation"]
+    fn installed_terrain_routes() {
+        use remains_sim::{Support, Water};
+        let root = PathBuf::from(env::var_os("REMAINS_GAME").unwrap());
+        let rooms = remains_import::load_begin(&root, &SCENARIOS.map(|s| s.name)).unwrap();
+        let idle = Input::default();
+        let up = Input { up: true, ..idle };
+        let down = Input { down: true, ..idle };
+        let step = |w: &mut World, index: usize, input: Input, ticks: usize| {
+            for _ in 0..ticks {
+                w.tick(&rooms[index], input);
+            }
+        };
+
+        let mut ladder = World::at(SCENARIOS[3].start);
+        step(&mut ladder, 3, idle, 10);
+        step(&mut ladder, 3, up, 12);
+        assert_eq!(ladder.support(), Support::Ladder);
+        let p = ladder.sample(1.);
+        assert_eq!(p, Point { x: 1415., y: 577. });
+        step(&mut ladder, 3, idle, 10);
+        assert_eq!(ladder.sample(1.), p);
+        step(&mut ladder, 3, up, 23);
+        assert_eq!(ladder.sample(1.).y, 480.);
+        assert_eq!(ladder.support(), Support::Shelf);
+        step(&mut ladder, 3, down, 26);
+        assert_eq!(ladder.sample(1.).y, 640.);
+        assert_eq!(ladder.support(), Support::Solid);
+
+        let mut water = World::at(SCENARIOS[2].start);
+        step(&mut water, 2, idle, 10);
+        assert_eq!(water.water(), Water::Wading);
+        step(&mut water, 2, idle, 22);
+        assert_eq!(water.water(), Water::Swimming);
+        let before = water.sample(1.).y;
+        step(&mut water, 2, down, 8);
+        assert!(water.sample(1.).y > before);
+        step(&mut water, 2, up, 55);
+        assert_ne!(water.water(), Water::Swimming, "{:?}", water.sample(1.));
+
+        let mut slope = World::at(SCENARIOS[1].start);
+        step(&mut slope, 1, idle, 8);
+        let right = Input {
+            horizontal: 1,
+            ..idle
+        };
+        step(&mut slope, 1, right, 24);
+        let p = slope.sample(1.);
+        assert_eq!(slope.support(), Support::Slope, "{p:?}");
+        assert!((p.x + p.y - 1520.).abs() < 1e-6);
+        step(&mut slope, 1, right, 35);
+        let p = slope.sample(1.);
+        assert_eq!(p.y, 240., "{p:?}");
+        assert_eq!(slope.support(), Support::Shelf);
+        step(
+            &mut slope,
+            1,
+            Input {
+                horizontal: -1,
+                ..idle
+            },
+            70,
+        );
+        assert_eq!(slope.sample(1.).y, 480., "{:?}", slope.sample(1.));
+    }
+}

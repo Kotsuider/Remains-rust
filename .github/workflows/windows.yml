@@ -1,0 +1,77 @@
+name: Windows build and pre-release
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Test and build Windows x64
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install stable Rust with MSVC
+        shell: pwsh
+        run: rustup toolchain install stable-x86_64-pc-windows-msvc --profile minimal --component rustfmt --component clippy
+
+      - name: Check formatting, lint, test and build
+        shell: pwsh
+        run: ./tools/build.ps1
+
+      - name: Upload Windows executable and checksum
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: RemainsRust-windows-x64
+          path: |
+            dist/RemainsRust.exe
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 14
+
+  prerelease:
+    name: Publish GitHub pre-release
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download tested build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: RemainsRust-windows-x64
+          path: dist
+
+      - name: Verify checksum and publish
+        working-directory: dist
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          sha256sum --check SHA256SUMS.txt
+          tag="ci-$GITHUB_RUN_NUMBER-$GITHUB_RUN_ATTEMPT-${GITHUB_SHA:0:7}"
+          base="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          {
+            echo "Windows x64 movement prototype. Requires the base Steam installation of Remains."
+            echo "Place RemainsRust.exe next to Remains.exe and launch it. Use F1–F4 to switch scenarios."
+            echo
+            echo "[English]($base/blob/$GITHUB_SHA/README.md) · [Русский]($base/blob/$GITHUB_SHA/README.ru.md)"
+            echo
+            echo "[Commit]($base/commit/$GITHUB_SHA) · [Build log]($base/actions/runs/$GITHUB_RUN_ID)"
+          } > notes.md
+          gh release create "$tag" RemainsRust.exe SHA256SUMS.txt \
+            --target "$GITHUB_SHA" --title "Remains Rust $tag" \
+            --notes-file notes.md --prerelease --latest=false

@@ -1,0 +1,75 @@
+// Columns of a small built-in 5x7 diagnostic font, bit 0 at the top.
+const GLYPHS: &[(u8, [u8; 5])] = &[
+    (b'A', [126, 9, 9, 9, 126]),
+    (b'B', [127, 73, 73, 73, 54]),
+    (b'C', [62, 65, 65, 65, 34]),
+    (b'D', [127, 65, 65, 34, 28]),
+    (b'E', [127, 73, 73, 73, 65]),
+    (b'F', [127, 9, 9, 9, 1]),
+    (b'G', [62, 65, 73, 73, 122]),
+    (b'H', [127, 8, 8, 8, 127]),
+    (b'I', [0, 65, 127, 65, 0]),
+    (b'J', [32, 64, 65, 63, 1]),
+    (b'K', [127, 8, 20, 34, 65]),
+    (b'L', [127, 64, 64, 64, 64]),
+    (b'M', [127, 2, 12, 2, 127]),
+    (b'N', [127, 4, 8, 16, 127]),
+    (b'O', [62, 65, 65, 65, 62]),
+    (b'P', [127, 9, 9, 9, 6]),
+    (b'Q', [62, 65, 81, 33, 94]),
+    (b'R', [127, 9, 25, 41, 70]),
+    (b'S', [70, 73, 73, 73, 49]),
+    (b'T', [1, 1, 127, 1, 1]),
+    (b'U', [63, 64, 64, 64, 63]),
+    (b'V', [31, 32, 64, 32, 31]),
+    (b'W', [127, 32, 24, 32, 127]),
+    (b'X', [99, 20, 8, 20, 99]),
+    (b'Y', [3, 4, 120, 4, 3]),
+    (b'Z', [97, 81, 73, 69, 67]),
+    (b'0', [62, 81, 73, 69, 62]),
+    (b'1', [0, 66, 127, 64, 0]),
+    (b'2', [66, 97, 81, 73, 70]),
+    (b'4', [24, 20, 18, 127, 16]),
+    (b'3', [34, 65, 73, 73, 54]),
+    (b'/', [32, 16, 8, 4, 2]),
+    (b'-', [8, 8, 8, 8, 8]),
+    (b' ', [0; 5]),
+];
+
+pub fn scene_data(grid: &remains_import::Grid, label: &str) -> Vec<u32> {
+    let mut data: Vec<u32> = grid
+        .0
+        .iter()
+        .map(|t| {
+            let base = match (t.phis, t.material, t.front) {
+                (0, _, _) => 0,
+                (_, 6, _) => 1,
+                (_, _, Some('D')) => 3,
+                _ => 2,
+            };
+            base | (u32::from(t.shelf) << 2)
+                | (u32::from(t.stair != 0) << 3)
+                | (u32::from(t.quarter) << 4)
+                | (u32::from(t.slope > 0) << 6)
+                | (u32::from(t.slope < 0) << 7)
+                | (u32::from(t.water) << 8)
+        })
+        .collect();
+    for text in [
+        "REMAINS",
+        label,
+        "AD MOVE   W JUMP   E UP   S DOWN   SW DROP  SPACE PAUSE  R RESET",
+        "LIVE / 30 HZ",
+        "PAUSED      ",
+        "F1-F4  ROOMS",
+    ] {
+        let start = data.len();
+        for byte in text.bytes() {
+            let glyph = GLYPHS.iter().find(|g| g.0 == byte).expect("HUD glyph").1;
+            data.extend(glyph.map(u32::from));
+            data.push(0);
+        }
+        data.resize(start + 64 * 6, 0);
+    }
+    data
+}

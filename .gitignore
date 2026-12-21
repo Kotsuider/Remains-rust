@@ -1,0 +1,35 @@
+# Build outputs and local Cargo overrides
+/target/
+/dist/
+/.cargo/config
+/.cargo/config.toml
+*.exe
+*.pdb
+*.dll
+
+# Original game and locally extracted data
+/swf/
+/extracted/
+/extracted-*/
+/Remains/
+/Rooms/
+/Music/
+/DLC/
+/runtimes/
+*.swf
+*.as
+*.sol
+/*.xml
+
+# Local tools and credentials
+__pycache__/
+.venv/
+.env
+.env.*
+*.pem
+*.key
+*.pfx
+/.idea/
+/.vs/
+Thumbs.db
+.DS_Store

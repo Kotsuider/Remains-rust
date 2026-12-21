@@ -1,0 +1,8 @@
+[package]
+name = "remains-import"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+quick-xml = "0.38"
+remains-data = { path = "../remains-data" }

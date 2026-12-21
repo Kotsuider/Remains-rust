@@ -1,0 +1,7 @@
+[package]
+name = "remains-sim"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+remains-data = { path = "../remains-data" }
