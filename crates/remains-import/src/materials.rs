@@ -50,6 +50,7 @@ impl Form {
     }
 
     // Tile.inForm only overrides numeric properties with nonzero values.
+    // @as3 partial fe.loc.Tile.inForm | Geometry, water and texture layers.
     fn apply(&self, t: &mut Tile, fallback: &mut Option<char>) {
         if self.vid > 0 {
             let slot = usize::from(t.sprites[0] != 0);
@@ -93,6 +94,8 @@ impl Form {
 
 #[derive(Default)]
 pub struct Materials {
+    pub(crate) textures: HashMap<(bool, char), String>,
+    scenery: HashMap<String, HashMap<String, String>>,
     bases: HashMap<String, Form>,
     overlays: HashMap<String, Form>,
 }
@@ -101,17 +104,39 @@ impl Materials {
     pub fn from_swf(bytes: &[u8]) -> Result<Self> {
         Self::from_xml(super::abc::all_data(bytes)?)
     }
+    // @as3 partial fe.loc.Form.setForms fe.loc.Form.Form | Base and modifier definitions. No destruction parameters.
     fn from_xml(xml: &str) -> Result<Self> {
         let mut result = Self::default();
         let mut reader = Reader::from_str(xml);
         let mut depth = 0;
+        let mut material = None;
         loop {
             let event = reader.read_event()?;
             match &event {
                 Event::Start(node) | Event::Empty(node)
+                    if depth == 1 && node.name().as_ref() == b"back" =>
+                {
+                    let mut attrs = HashMap::new();
+                    for a in node.attributes() {
+                        let a = a?;
+                        attrs.insert(
+                            std::str::from_utf8(a.key.as_ref())?.to_owned(),
+                            a.unescape_value()?.into_owned(),
+                        );
+                    }
+                    if let Some(id) = attrs.remove("id") {
+                        result.scenery.insert(id, attrs);
+                    }
+                }
+                Event::Start(node) | Event::Empty(node)
                     if depth == 1 && node.name().as_ref() == b"mat" =>
                 {
                     let f = Form::read(node)?;
+                    material = if f.layer == 1 || f.layer == 2 || f.layer == 4 {
+                        f.id.chars().next().map(|id| (f.layer == 2, id))
+                    } else {
+                        None
+                    };
                     let map = if f.layer == 1 {
                         &mut result.bases
                     } else {
@@ -121,6 +146,16 @@ impl Materials {
                         return Err("Повторный id mat в одном слое".into());
                     }
                 }
+                Event::Start(node) | Event::Empty(node)
+                    if depth == 2 && node.name().as_ref() == b"main" =>
+                {
+                    if let (Some(key), Some(tex)) = (material, node.try_get_attribute("tex")?) {
+                        result
+                            .textures
+                            .insert(key, tex.unescape_value()?.into_owned());
+                    }
+                }
+                Event::End(node) if depth == 2 && node.name().as_ref() == b"mat" => material = None,
                 Event::Eof => break,
                 _ => (),
             }
@@ -136,10 +171,55 @@ impl Materials {
         Ok(result)
     }
 
+    // @as3 partial fe.graph.BackObj.BackObj | XML positions, layer, scale, opacity and fixed frame. No randomized mirroring or light switches.
+    pub(super) fn decoration(
+        &self,
+        node: &BytesStart<'_>,
+        mirror: bool,
+    ) -> Result<remains_data::Decoration> {
+        let id = node
+            .try_get_attribute("id")?
+            .ok_or("Missing back.id")?
+            .unescape_value()?
+            .into_owned();
+        let def = self.scenery.get(&id);
+        let attr = |key: &str| def.and_then(|a| a.get(key)).map(String::as_str);
+        let number = |key: &str, fallback: f32| -> Result<f32> {
+            Ok(match node.try_get_attribute(key)? {
+                Some(a) => a.unescape_value()?.parse()?,
+                None => fallback,
+            })
+        };
+        let x = number("x", 0.)?;
+        let flip = mirror && attr("mirr") == Some("1");
+        let width = number("w", attr("x2").and_then(|v| v.parse().ok()).unwrap_or(1.))?;
+        let x = if mirror {
+            remains_data::WIDTH as f32 - x - if flip { 0. } else { width }
+        } else {
+            x
+        };
+        Ok(remains_data::Decoration {
+            symbol: format!("back_{}_t", attr("tid").unwrap_or(&id)),
+            frame: (number("fr", attr("fr").and_then(|v| v.parse().ok()).unwrap_or(1.))? as usize)
+                .saturating_sub(1),
+            layer: attr("s").and_then(|v| v.parse().ok()).unwrap_or(0),
+            x: x * 40.,
+            y: number("y", 0.)? * 40.,
+            sx: number("w", 1.)? * if flip { -1. } else { 1. },
+            sy: number("h", 1.)?,
+            alpha: number(
+                "a",
+                attr("alpha").and_then(|v| v.parse().ok()).unwrap_or(1.),
+            )?
+            .clamp(0., 1.),
+        })
+    }
+
     pub fn count(&self) -> usize {
         self.bases.len() + self.overlays.len()
     }
 
+    // @as3 partial fe.loc.Tile.dec | Tile codes and mirror variants.
     pub fn decode(&self, code: &str, mirror: bool) -> Result<Tile> {
         let mut t = Tile::default();
         let mut fallback = None;

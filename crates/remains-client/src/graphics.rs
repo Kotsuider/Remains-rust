@@ -1,4 +1,6 @@
-use remains_import::Grid;
+use crate::animation::Pose;
+use remains_import::player::{ANCHOR, Player, SIZE};
+use remains_import::{Grid, Textures};
 use remains_sim::Point;
 use std::sync::Arc;
 use wgpu::util::DeviceExt;
@@ -13,6 +15,11 @@ pub struct Graphics {
     bindings: wgpu::BindGroup,
     tiles: wgpu::Buffer,
     params: wgpu::Buffer,
+    layer: wgpu::Texture,
+    sprite: wgpu::Texture,
+    water: wgpu::Texture,
+    pose: Option<Pose>,
+    pub textured: bool,
     pub adapter: String,
 }
 
@@ -64,9 +71,59 @@ impl Graphics {
             contents: bytemuck::cast_slice(&crate::hud::scene_data(grid, label)),
             usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
         });
+        let layer = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("Room materials"),
+            size: wgpu::Extent3d {
+                width: Textures::WIDTH,
+                height: Textures::HEIGHT,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba8Unorm,
+            view_formats: &[],
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        });
+        let sprite = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("visualPlayer"),
+            size: wgpu::Extent3d {
+                width: SIZE,
+                height: SIZE,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba8Unorm,
+            view_formats: &[],
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        });
+        let water = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("tileVoda"),
+            size: wgpu::Extent3d {
+                width: 40,
+                height: 80,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba8Unorm,
+            view_formats: &[],
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        });
+        let liquid = water.create_view(&Default::default());
+        let avatar = sprite.create_view(&Default::default());
+        let view = layer.create_view(&Default::default());
+        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            min_filter: wgpu::FilterMode::Linear,
+            mag_filter: wgpu::FilterMode::Linear,
+            ..Default::default()
+        });
         let params = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("Frame data"),
-            size: 32,
+            size: 64,
             mapped_at_creation: false,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         });
@@ -82,6 +139,22 @@ impl Graphics {
                     binding: 1,
                     resource: tiles.as_entire_binding(),
                 },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::TextureView(&view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: wgpu::BindingResource::Sampler(&sampler),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 4,
+                    resource: wgpu::BindingResource::TextureView(&avatar),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 5,
+                    resource: wgpu::BindingResource::TextureView(&liquid),
+                },
             ],
         });
         Ok(Self {
@@ -93,11 +166,53 @@ impl Graphics {
             bindings,
             tiles,
             params,
+            layer,
+            sprite,
+            water,
+            pose: None,
+            textured: true,
             adapter: adapter.get_info().name,
         })
     }
 
-    pub fn set_room(&self, grid: &Grid, label: &str) {
+    // @as3 partial fe.unit.Unit.setVisPos | Foot anchor and facing, without camera effects.
+    pub fn set_pose(&mut self, player: &Player, pose: Pose) {
+        if self.pose == Some(pose) {
+            return;
+        }
+        self.queue.write_texture(
+            self.sprite.as_image_copy(),
+            player.pixels(pose.clip, pose.index, pose.left, pose.blink),
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(SIZE * 4),
+                rows_per_image: Some(SIZE),
+            },
+            self.sprite.size(),
+        );
+        self.pose = Some(pose);
+    }
+    pub fn set_room(&self, grid: &Grid, label: &str, textures: &Textures) {
+        self.queue.write_texture(
+            self.water.as_image_copy(),
+            &textures.water(grid),
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(160),
+                rows_per_image: Some(80),
+            },
+            self.water.size(),
+        );
+        self.queue.write_texture(
+            self.layer.as_image_copy(),
+            &textures.compose(grid),
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(Textures::WIDTH * 4),
+                rows_per_image: Some(Textures::HEIGHT),
+            },
+            self.layer.size(),
+        );
         self.queue.write_buffer(
             &self.tiles,
             0,
@@ -113,7 +228,14 @@ impl Graphics {
         }
     }
 
-    pub fn draw(&self, point: Point, height: f32, time: f32, paused: bool) -> Result<bool, String> {
+    pub fn draw(
+        &self,
+        point: Point,
+        height: f32,
+        time: f32,
+        paused: bool,
+        view: (&crate::camera::Camera, f64),
+    ) -> Result<bool, String> {
         let frame = match self.surface.get_current_texture() {
             Ok(frame) => frame,
             Err(wgpu::SurfaceError::Lost | wgpu::SurfaceError::Outdated) => {
@@ -123,6 +245,7 @@ impl Graphics {
             Err(wgpu::SurfaceError::Timeout) => return Ok(false),
             Err(e) => return Err(e.to_string()),
         };
+        let [x, y, scale, _] = view.0.view(view.1, self.config.width, self.config.height);
         let data = [
             self.config.width as f32,
             self.config.height as f32,
@@ -132,6 +255,18 @@ impl Graphics {
             paused as u32 as f32,
             self.config.format.is_srgb() as u32 as f32,
             height,
+            self.textured as u32 as f32,
+            if self.pose.is_some_and(|p| p.left) {
+                -1.
+            } else {
+                1.
+            },
+            ANCHOR[0],
+            ANCHOR[1],
+            x,
+            y,
+            scale,
+            0.,
         ];
         self.queue
             .write_buffer(&self.params, 0, bytemuck::cast_slice(&data));

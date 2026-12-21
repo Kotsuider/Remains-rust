@@ -31,6 +31,11 @@ const GLYPHS: &[(u8, [u8; 5])] = &[
     (b'2', [66, 97, 81, 73, 70]),
     (b'4', [24, 20, 18, 127, 16]),
     (b'3', [34, 65, 73, 73, 54]),
+    (b'5', [39, 69, 69, 69, 57]),
+    (b'6', [62, 73, 73, 73, 50]),
+    (b'7', [1, 113, 9, 5, 3]),
+    (b'8', [54, 73, 73, 73, 54]),
+    (b'9', [38, 73, 73, 73, 62]),
     (b'/', [32, 16, 8, 4, 2]),
     (b'-', [8, 8, 8, 8, 8]),
     (b' ', [0; 5]),
@@ -58,10 +63,10 @@ pub fn scene_data(grid: &remains_import::Grid, label: &str) -> Vec<u32> {
     for text in [
         "REMAINS",
         label,
-        "AD MOVE   W JUMP   E UP   S DOWN   SW DROP  SPACE PAUSE  R RESET",
+        "AD MOVE  SHIFT RUN  W UP/JUMP  Z JUMP  S DOWN  SPACE PAUSE  R",
         "LIVE / 30 HZ",
         "PAUSED      ",
-        "F1-F4  ROOMS",
+        "F1-F4   F5 MAP   F6 ZOOM",
     ] {
         let start = data.len();
         for byte in text.bytes() {

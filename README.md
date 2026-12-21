@@ -4,28 +4,32 @@
 
 Remains Rust is an unofficial Rust port of ** FoE:Remains** for Windows x64. Its current focus is movement. The client reads the original game's materials and room layouts, simulates movement at 30 ticks per second and interpolates the result between ticks.
 
-**Early prototype.** You can explore three rooms using a visible collision box. The colored shapes show the geometry used by the simulation. Original artwork, sound, combat, room transitions, saves, the campaign and DLC are still outside this build. Movement has not yet been verified tick by tick against the original.
+**Early prototype.** The client loads 20 rooms from `rooms_begin.xml`, displays original material textures and lets you cross open edges between adjacent rooms. The client builds player animations from the local `pfe.swf`. Press F5 to inspect collision bounds. Doors, scripts, sound, combat, saves, the campaign and DLC are still planned.
 
 ## Roadmap
 
-**The next milestone** is to record movement in the original AIR game and compare falls, jumps and crouching tick by tick. Then check ladders, slopes and swimming, and connect the first rooms through their exits.
+**The next milestone** is to record movement in the original AIR game and compare falls, jumps and crouching tick by tick. Then check ladders, slopes and swimming.
 
 ### Completed
 
 - [x] **0. Original game research.** Unpack and index the base game, trace the update loop and document the collision rules.
 - [x] **Data import.** Read 67 material definitions from `pfe.swf` and decode all 658 room templates from 29 XML files in both normal and mirrored orientations.
 - [x] **Simulation and client.** Run the simulation at 30 Hz with interpolated rendering. Test movement at different frame rates and provide four interactive scenarios across three rooms.
+- [x] **Room transitions and textures.** Test open exits in all four directions and load foreground and background material textures from `texture.swf`.
+- [x] **Player.** Load nine `visualPlayer` clips for standing and crouching, trotting, running, moving uphill and downhill, crawling, jumping, climbing and swimming.
+- [x] **Scenery and camera.** Load background objects from `texture1.swf`, ladder, stair and water clips, room color presets and three camera modes.
+- [x] **Port tracking.** Link AS3 methods to Rust functions in the [porting map](Docs/porting-map.md). The generator reads a local FFDec export to build [dependency levels](Docs/porting-levels.md).
 - [x] **Build tooling.** Add a Windows x64 build script, SHA-256 checksums and a GitHub Actions workflow for pre-releases.
 
 ### In progress
 
 1. **Game data and reference recordings.** The importer reads room geometry. Next, import player parameters and build a replay tool that reports the first tick where Rust and AIR diverge.
-2. **Movement and collisions.** Walking, jumping, crouching, one-way platforms, ladders, slopes and swimming work in the prototype. Verify them against AIR and add moving platforms, dashing and flight.
-3. **Graphics and audio.** The client renders a diagnostic view. Bring in original textures, sprite sheets, layered character animations, weapon attachment points, camera movement and sound. Cache converted assets locally.
+2. **Movement and collisions.** Walking, running, jumping, crouching, one-way platforms, ladders, slopes and swimming work in the prototype. Verify them against AIR and add moving platforms, dashing and flight.
+3. **Graphics and audio.** Add material masks, sprite sheets, equipment layers and combat animations, weapon attachment points, aim tracking and sound. Cache converted assets locally.
 
 ### Planned
 
-4. **First playable section.** Connect rooms, run tutorial triggers, open containers, collect items and fight one enemy. Add damage, terrain destruction and save/load for this section.
+4. **First playable section.** Implement doors, run tutorial triggers, open containers, collect items and fight one enemy. Add damage, terrain destruction and save/load for this section.
 5. **Game systems.** Expand weapons, magic, telekinesis, AI, loot, trading, character progression and SATS. Implement the HUD, menus and localization.
 6. **Campaign and DLC.** Add level generation, challenges, quests, bosses and endings. Verify each route and support DLC resource profiles.
 7. **Release readiness.** Test clean installations, cache updates and recovery, scaling, memory use and long sessions. Verify that one EXE starts the game alongside the original installation.
@@ -47,19 +51,23 @@ The client locates the installation from its own executable path. It reads `appl
 | Key | Action |
 | --- | --- |
 | A / D or ← / → | Move left / right |
-| W or ↑ | Jump, swim up or let go of a ladder |
+| Shift + A / D | Run on level ground |
+| W or ↑ | Climb a ladder, otherwise jump or swim up |
+| Z | Jump without grabbing a ladder, let go or jump off with A / D |
 | E | Climb or swim up |
 | S or ↓ | Crouch, climb down or dive |
 | S + W | Drop through a one-way platform |
 | R | Reset to the current starting point |
+| F5 | Toggle between textures and the collision view |
+| F6 | Cycle through follow, cover and whole-room views |
 | Space / Esc | Pause / quit |
 
 | Scenario | Try this |
 | --- | --- |
-| **F1** · Tutorial | Hold S and move right through the low tunnel. Press S + W over the orange platform. |
+| **F1** · Tutorial | Hold A to enter `room_0_0` from `room_1_0`, then D to return. Hold S to walk right through the low tunnel. |
 | **F2** · Slopes | Walk up the incline to the right and back down to the left. |
-| **F3** · Water | Wait until the box sinks. Hold E to surface, then S to dive. |
-| **F4** · Ladder | Hold E to climb, release to stop, then hold S to descend. |
+| **F3** · Water | Wait until the character is underwater. Hold E to surface, then S to dive. |
+| **F4** · Ladder | Hold W, ↑ or E to reach the landing. Release to stop or hold S to descend. |
 
 The window title shows the current support, water state, frame rate and simulation tick. Losing focus pauses the simulation.
 
@@ -100,7 +108,7 @@ Only a successful **push to main** publishes a GitHub pre-release. Each release 
 | Crate | Responsibility |
 | --- | --- |
 | [remains-data](crates/remains-data) | Shared tile and room types |
-| [remains-import](crates/remains-import) | SWF string pools, material definitions and XML room decoding |
+| [remains-import](crates/remains-import) | SWF assets, material definitions, XML room decoding and player rasterization |
 | [remains-sim](crates/remains-sim) | Fixed-step simulation and tile collisions |
 | [remains-client](crates/remains-client) | Window, input and GPU rendering with winit and wgpu |
 

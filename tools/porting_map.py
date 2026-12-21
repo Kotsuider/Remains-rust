@@ -1,0 +1,280 @@
+"""Generate the tracking document from the local FFDec export and Rust comments."""
+import argparse
+from collections import Counter, defaultdict
+from pathlib import Path
+import re
+
+ROOT = Path(__file__).resolve().parents[1]
+OUTPUT = ROOT / "Docs/porting-map.md"
+SCRIPTS = ROOT / "extracted/pfe/scripts"
+STATES = {"partial": "Частично", "ported": "Перенесено", "verified": "Сверено"}
+NEXT = {
+    "fe.unit.Unit.getXmlParam": "Параметры тела и скорости из данных персонажа",
+    "fe.unit.UnitPlayer.setWeaponPos": "Точка крепления оружия",
+    "fe.unit.UnitPlayer.changeArmor": "Выбор слоёв экипировки",
+    "fe.loc.Location.setDoor": "Размещение дверей",
+    "fe.loc.Location.setObjects": "Объекты и триггеры комнаты",
+    "fe.graph.Grafon.setLight": "Свет и управление источниками освещения",
+}
+METHOD = re.compile(r"^\s*(?:(?:public|private|internal|protected|static|final|override)\s+)+"
+                    r"function\s+((?:(?:get|set)\s+)?[\w$]+)\s*\(")
+FUNCTION = re.compile(r"\s*(?:pub(?:\(\w+\))? )?fn (\w+)")
+MARK = re.compile(r"\s*// @as3 (\w+) (.+?) \| (.+)")
+
+
+def inventory():
+    paths = sorted((SCRIPTS / "fe").rglob("*.as"), key=lambda p: p.as_posix())
+    if not paths:
+        raise SystemExit("Missing extracted/pfe/scripts/fe. See Docs/extraction.md.")
+    classes, methods = {}, {}
+    for p in paths + [SCRIPTS / "visualPlayer.as"]:
+        name = ".".join(p.relative_to(SCRIPTS).with_suffix("").parts)
+        classes[name] = []
+        for line, text in enumerate(p.read_text(encoding="utf-8-sig").splitlines(), 1):
+            if match := METHOD.match(text):
+                method = match[1].replace(" ", "_")
+                key = f"{name}.{method}"
+                if key in methods:
+                    raise SystemExit(f"Duplicate AS3 method {key}")
+                methods[key] = line
+                classes[name].append(method)
+    return classes, methods
+
+
+def mappings(methods):
+    result = defaultdict(list)
+    for path in sorted((ROOT / "crates").rglob("*.rs"), key=lambda p: p.as_posix()):
+        lines = path.read_text(encoding="utf-8").splitlines()
+        for i, line in enumerate(lines):
+            if "// @as3" not in line:
+                continue
+            mark = MARK.fullmatch(line)
+            fn = FUNCTION.match(lines[i+1]) if i+1 < len(lines) else None
+            if not mark or not fn or mark[1] not in STATES:
+                raise SystemExit(f"Invalid annotation at {path}:{i+1}")
+            rel = path.relative_to(ROOT).as_posix()
+            link = f"[{rel.split('/')[1][8:]}::{fn[1]}](../{rel}#L{i+2})"
+            for key in mark[2].split():
+                if key not in methods or key in NEXT:
+                    raise SystemExit(f"Unknown or still planned AS3 method {key}")
+                result[key].append((mark[1], link, mark[3]))
+    return result
+
+
+# Restrict resolution to declarations in this export. Never infer calls by
+# matching a method name alone across unrelated classes.
+STRINGS = re.compile(r"""//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'""", re.S)
+TYPE = re.compile(r"\b([\w$]+)\s*:\s*([\w$.]+)")
+CALL = re.compile(r"(?<![\w$.])(?:(new)\s+)?([\w$]+(?:\.[\w$]+)*)\s*\(")
+
+
+def graph(classes, methods):
+    short = defaultdict(list)
+    fields, parents, chunks = {}, {}, {}
+    for owner in classes:
+        short[owner.split(".")[-1]].append(owner)
+
+    def resolve(name):
+        if name in classes:
+            return name
+        choices = short.get(name, [])
+        return choices[0] if len(choices) == 1 else None
+
+    for owner, names in classes.items():
+        path = SCRIPTS.joinpath(*owner.split(".")).with_suffix(".as")
+        lines = path.read_text(encoding="utf-8-sig").splitlines()
+        bounds = [methods[f"{owner}.{m}"] - 1 for m in names] + [len(lines)]
+        header = "\n".join(lines[:bounds[0]])
+        base = re.search(r"\bextends\s+([\w.]+)", header)
+        parents[owner] = resolve(base[1]) if base else None
+        fields[owner] = {n: resolve(t) for n, t in TYPE.findall(header)}
+        for i, name in enumerate(names):
+            body = "\n".join(lines[bounds[i]:bounds[i+1]])
+            chunks[f"{owner}.{name}"] = STRINGS.sub(" ", body)
+
+    def lookup(owner, name, member=False):
+        while owner:
+            if member and name in fields[owner]:
+                return fields[owner][name]
+            if not member and f"{owner}.{name}" in methods:
+                return f"{owner}.{name}"
+            owner = parents[owner]
+        return None
+
+    edges = {k: set() for k in methods}
+    for key, text in chunks.items():
+        owner, name = key.rsplit(".", 1)
+        local = {n: resolve(t) for n, t in TYPE.findall(text)}
+        for ctor, chain in CALL.findall(text.partition("{")[2]):
+            parts = chain.split(".")
+            method = parts.pop()
+            if ctor or chain == "super":
+                target = resolve(chain) if ctor else parents[owner]
+                if not target:
+                    continue
+                dest = f"{target}.{target.split('.')[-1]}"
+            else:
+                target = owner
+                if parts:
+                    root = parts.pop(0)
+                    if root == "super":
+                        target = parents[owner]
+                    elif root != "this":
+                        target = local.get(root, lookup(owner, root, True) or resolve(root))
+                    for prop in parts:
+                        target = lookup(target, prop, True)
+                dest = lookup(target, method)
+            if dest in methods and dest != key:
+                edges[key].add(dest)
+    return edges
+
+
+def tiers(edges):
+    # Tarjan SCCs are emitted after their dependencies.
+    seen, low, stack, active, groups = {}, {}, [], set(), []
+    def visit(node):
+        seen[node] = low[node] = len(seen)
+        active.add(node)
+        stack.append(node)
+        for child in sorted(edges[node]):
+            if child not in seen:
+                visit(child)
+                low[node] = min(low[node], low[child])
+            elif child in active:
+                low[node] = min(low[node], seen[child])
+        if low[node] == seen[node]:
+            group = []
+            while True:
+                child = stack.pop()
+                active.remove(child)
+                group.append(child)
+                if child == node:
+                    break
+            groups.append(sorted(group))
+    for key in sorted(edges):
+        if key not in seen:
+            visit(key)
+    levels, cycles = {}, {}
+    for group in groups:
+        deps = set().union(*(edges[k] for k in group)).difference(group)
+        base = 0 if all(k.split(".")[-2] == k.split(".")[-1] for k in group) else 1
+        level = max((levels[k]+1 for k in deps), default=base)
+        for k in group:
+            levels[k] = level
+            if len(group) > 1:
+                cycles[k] = group[0]
+    return levels, cycles
+
+
+def write_layers(classes, methods, states):
+    edges = graph(classes, methods)
+    levels, cycles = tiers(edges)
+    by_level = defaultdict(list)
+    for key, level in levels.items():
+        by_level[level].append(key)
+    out = ["# Уровни переноса AS3", "",
+        "[Статусы и ссылки на Rust](porting-map.md) · [Генератор](../tools/porting_map.py)", "",
+        "Начинайте с уровня 0. На нём находятся описания классов, поля и конструкторы "
+        "без обнаруженных вызовов. Остальные методы без зависимостей попадают на уровень 1. "
+        "Каждый следующий уровень выше самой глубокой прямой зависимости на единицу. "
+        "Тело конструктора с вызовами располагается рядом с логикой своего уровня.", "",
+        "Генератор разбирает явные вызовы, конструкторы, наследование, поля и типизированные "
+        "локальные переменные. Динамические свойства, события, код кадров, вызовы через XML "
+        "и часть цепочек объектов требуют ручной сверки. Уровень задаёт порядок работы, "
+        "статус отражает уже перенесённые части.", "",
+        "| Уровень | Методов | Есть код Rust | Из плана |", "|---:|---:|---:|---:|"]
+    for level, keys in sorted(by_level.items()):
+        out.append(f"| [{level}](#level-{level}) | {len(keys)} | "
+                   f"{sum(k in states for k in keys)} | {sum(k in NEXT for k in keys)} |")
+    out += ["", "## Связанные группы", "",
+            "Методы внутри группы связаны циклом. Их удобно переносить одним блоком. "
+            "В таблицах группы отмечены буквой G.", ""]
+    labels = {k: i for i, k in enumerate(sorted(set(cycles.values())), 1)}
+    for root, i in labels.items():
+        members = sorted(k for k in cycles if cycles[k] == root)
+        out += [f"<details><summary>G{i} · уровень {levels[root]} · {len(members)} методов · {root}</summary>",
+                "", ", ".join(f"`{k}`" for k in members), "", "</details>", ""]
+    for level, keys in sorted(by_level.items()):
+        out.extend([f'<a id="level-{level}"></a>', "", f"## Уровень {level}", ""])
+        if level == 0:
+            out.extend(["<details><summary>Описания классов и полей</summary>", "",
+                        ", ".join(f"`{k}`" for k in sorted(classes)), "", "</details>", ""])
+        out += ["| Метод AS3 | Статус | Прямые зависимости |", "|---|---|---|"]
+        for k in sorted(keys):
+            status = STATES.get(states.get(k), "В плане" if k in NEXT else "—")
+            group = f" G{labels[cycles[k]]}" if k in cycles else ""
+            refs = ", ".join(f"`{d}` ({levels[d]})" for d in sorted(edges[k])) or "—"
+            out.append(f"| `{k}` L{methods[k]}{group} | {status} | {refs} |")
+        out.append("")
+    return levels, "\n".join(out)
+
+
+def generate():
+    classes, methods = inventory()
+    if missing := NEXT.keys() - methods.keys():
+        raise SystemExit(f"Unknown methods {missing}")
+    mapped = mappings(methods)
+    states = {k: min((r[0] for r in rows), key=list(STATES).index)
+              for k, rows in mapped.items()}
+    counts = Counter(states.values())
+    levels, layers = write_layers(classes, methods, states)
+    out = [
+        "# Карта переноса AS3 → Rust", "",
+        "[Порядок переноса по уровням и прямые вызовы](porting-levels.md)", "",
+        "Включены классы пакета `fe` и `visualPlayer` из базового `pfe.swf`. "
+        "Сгенерированные клипы `pfe_fla`, Flash UI, DLC и вариант pfe60 вне реестра. "
+        "Номер строки относится к локальной выгрузке `extracted/pfe/scripts`. "
+        "Точки в имени класса соответствуют каталогам.", "",
+        f"Всего классов **{len(classes)}**, методов и конструкторов **{len(methods)}**. "
+        "Счётчики отражают разметку, а объём работы у методов разный.", "",
+        "| Состояние | Методов | Критерий |", "|---|---:|---|",
+        f"| Сверено | {counts['verified']} | Есть проверка поведения против AIR |",
+        f"| Перенесено | {counts['ported']} | Все известные ветки реализованы |",
+        f"| Частично | {counts['partial']} | Перенесена часть поведения |",
+        f"| В плане | {len(NEXT)} | Ближайшие задачи |",
+        f"| Без отметки | {len(methods)-len(mapped)-len(NEXT)} | Соответствие пока не указано |",
+        "", "## Реализация", "",
+        "При нескольких реализациях метод засчитывается один раз по наименее полному статусу.",
+        "", "| Уровень | AS3 | Статус | Rust | Что охвачено |", "|---|---|---|---|---|",
+    ]
+    for k in sorted(mapped, key=lambda k: (levels[k], k)):
+        for state, link, note in mapped[k]:
+            out.append(f"| {levels[k]} | `{k}` L{methods[k]} | {STATES[state]} | {link} | {note} |")
+    out.extend(["", "## В плане", ""])
+    out.extend(f"- Уровень {levels[k]} · `{k}` L{methods[k]} — {NEXT[k]}" for k in sorted(NEXT, key=lambda k: (levels[k], k)))
+    out.extend(["", "## Обновление", "",
+        "Над функцией Rust поставьте строку вида "
+        "`// @as3 partial fe.unit.Unit.run | Player motion only.` "
+        "Имена методов разделяются пробелами. Допустимы `partial`, `ported`, `verified`. "
+        "Для `verified` укажите проверку в комментарии. Перенесённые задачи удалите из NEXT в генераторе.",
+        "", "После `cargo fmt` запустите `python tools/porting_map.py`. "
+        "Опция `--check` проверяет актуальность без записи. Требуются Python 3.9+ и "
+        "[локальная выгрузка FFDec](extraction.md). Для сборки клиента они не нужны.",
+        "", "## Указатель классов", "",
+        "В скобках указано число методов с реализацией в Rust и общее число методов. "
+        "Раскройте класс для поиска оставшихся методов.", ""])
+    for name, names in sorted(classes.items()):
+        tracked = sum(f"{name}.{m}" in mapped for m in names)
+        out.extend([f"<details><summary>{name} ({tracked}/{len(names)})</summary>", ""])
+        for state, title in [*STATES.items(), ("next", "В плане"), ("", "Без отметки")]:
+            group = []
+            for m in names:
+                k = f"{name}.{m}"
+                if states.get(k, "next" if k in NEXT else "") == state:
+                    group.append(f"`{m}`")
+            if group:
+                out.append(f"- **{title}** — " + ", ".join(group))
+        out.extend(["", "</details>", ""])
+    return {OUTPUT: "\n".join(out), OUTPUT.with_name("porting-levels.md"): layers}
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true")
+    check = parser.parse_args().check
+    for path, text in generate().items():
+        if check:
+            if not path.exists() or path.read_text(encoding="utf-8") != text:
+                raise SystemExit(f"Stale {path.name}. Run python tools/porting_map.py")
+        else:
+            path.write_bytes(text.encode("utf-8"))

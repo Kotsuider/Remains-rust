@@ -4,8 +4,11 @@ use std::{error::Error, fs, io::Read, path::Path};
 
 mod abc;
 mod materials;
+pub mod player;
+mod textures;
 pub use materials::Materials;
-pub use remains_data::{Grid, HEIGHT, WIDTH};
+pub use remains_data::{Coord, Grid, HEIGHT, Land, Room, WIDTH};
+pub use textures::Textures;
 pub const ROOM: &str = "room_1_0";
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
@@ -14,6 +17,19 @@ pub fn load(root: &Path) -> Result<Grid> {
 }
 
 pub fn load_begin(root: &Path, names: &[&str]) -> Result<Vec<Grid>> {
+    let (land, _) = load_land(root)?;
+    names
+        .iter()
+        .map(|name| {
+            land.values()
+                .find(|room| room.name == *name)
+                .map(|room| room.grid.clone())
+                .ok_or_else(|| format!("Комната {name} не найдена").into())
+        })
+        .collect()
+}
+
+pub fn load_land(root: &Path) -> Result<(Land, Materials)> {
     let descriptor = fs::read_to_string(root.join("application.xml"))
         .map_err(|e| format!("application.xml — {e}"))?;
     let mut reader = Reader::from_str(&descriptor);
@@ -53,32 +69,53 @@ pub fn load_begin(root: &Path, names: &[&str]) -> Result<Vec<Grid>> {
         .map_err(|e| format!("pfe.swf — {e}"))?;
     let path = root.join("Rooms/rooms_begin.xml");
     let data = fs::read_to_string(&path).map_err(|e| format!("{} — {e}", path.display()))?;
-    let mut found = std::collections::HashMap::new();
-    visit_rooms(&data, &materials, false, |name, grid| {
-        if names.contains(&name) {
-            found.insert(name.to_owned(), grid);
+    let mut land = Land::new();
+    let mut invalid = None;
+    placed_rooms(&data, &materials, false, |name, coord, grid| {
+        let Some(key) = coord else {
+            invalid = Some(format!("Нет координат {name}"));
+            return false;
+        };
+        if land
+            .insert(
+                key,
+                Room {
+                    name: name.to_owned(),
+                    grid,
+                },
+            )
+            .is_some()
+        {
+            invalid = Some(format!("Повтор координат {key:?}"));
+            return false;
         }
         true
     })
     .map_err(|e| format!("{} — {e}", path.display()))?;
-    names
-        .iter()
-        .map(|name| {
-            found
-                .get(*name)
-                .cloned()
-                .ok_or_else(|| format!("Комната {name} не найдена").into())
-        })
-        .collect()
+    if let Some(e) = invalid {
+        return Err(e.into());
+    }
+    Ok((land, materials))
 }
 
 /// Visit room templates in XML order. Returning false stops after the current room.
+// @as3 partial fe.loc.Room.Room fe.loc.Location.buildLoc | Room coordinates, tiles, backdrops, water and decoration placement.
 pub fn visit_rooms(
     xml: &str,
     materials: &Materials,
     mirror: bool,
     mut visit: impl FnMut(&str, Grid) -> bool,
 ) -> Result<()> {
+    placed_rooms(xml, materials, mirror, |name, _, grid| visit(name, grid))
+}
+// @as3 partial fe.loc.Land.buildSpecifLand | Fixed opening rooms. No procedural generation.
+fn placed_rooms(
+    xml: &str,
+    materials: &Materials,
+    mirror: bool,
+    mut visit: impl FnMut(&str, Option<Coord>, Grid) -> bool,
+) -> Result<()> {
+    let mut coord = None;
     let mut reader = Reader::from_str(xml);
     let mut name = None;
     let mut grid = Grid::default();
@@ -87,6 +124,12 @@ pub fn visit_rooms(
     loop {
         match reader.read_event()? {
             Event::Start(e) if e.name().as_ref() == b"room" => {
+                coord = match (e.try_get_attribute("x")?, e.try_get_attribute("y")?) {
+                    (Some(x), Some(y)) => {
+                        Some((x.unescape_value()?.parse()?, y.unescape_value()?.parse()?))
+                    }
+                    _ => None,
+                };
                 name = Some(
                     e.try_get_attribute("name")?
                         .ok_or("Нет room.name")?
@@ -99,9 +142,25 @@ pub fn visit_rooms(
             Event::Start(e) | Event::Empty(e)
                 if name.is_some() && e.name().as_ref() == b"options" =>
             {
+                if let Some(a) = e.try_get_attribute("color")? {
+                    grid.1.color = a.unescape_value()?.into_owned();
+                }
+                if let Some(a) = e.try_get_attribute("backwall")? {
+                    grid.1.wall = a.unescape_value()?.into_owned();
+                }
+                if let Some(a) = e.try_get_attribute("wtip")? {
+                    grid.1.water_kind = a
+                        .unescape_value()?
+                        .parse::<usize>()
+                        .unwrap_or_default()
+                        .min(3);
+                }
                 if let Some(a) = e.try_get_attribute("wlevel")? {
                     water = a.unescape_value()?.parse::<i32>()?.max(0) as usize;
                 }
+            }
+            Event::Empty(e) | Event::Start(e) if name.is_some() && e.name().as_ref() == b"back" => {
+                grid.1.decorations.push(materials.decoration(&e, mirror)?);
             }
             Event::Start(e) if name.is_some() && e.name().as_ref() == b"a" => {
                 let raw = reader.read_text(e.name())?;
@@ -139,7 +198,8 @@ pub fn visit_rooms(
                 for t in grid.0.iter_mut().skip(water.min(HEIGHT) * WIDTH) {
                     t.water = true;
                 }
-                if !visit(&room, std::mem::take(&mut grid)) {
+                grid.1.decorations.sort_by_key(|d| d.layer);
+                if !visit(&room, coord, std::mem::take(&mut grid)) {
                     return Ok(());
                 }
             }

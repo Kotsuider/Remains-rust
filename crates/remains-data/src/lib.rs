@@ -23,6 +23,7 @@ pub struct Tile {
 }
 
 impl Tile {
+    // @as3 partial fe.loc.Tile.getMaxY | Height inside the sloped cell. Flat tiles use top.
     pub fn slope_y(self, col: usize, row: usize, x: f64) -> Option<f64> {
         let fraction = (x / CELL - col as f64).clamp(0., 1.);
         let top = self.top(row);
@@ -40,10 +41,32 @@ impl Tile {
 }
 
 #[derive(Clone, Debug)]
-pub struct Grid(pub Box<[Tile; WIDTH * HEIGHT]>);
+pub struct Grid(pub Box<[Tile; WIDTH * HEIGHT]>, pub RoomArt);
+#[derive(Clone, Debug, Default)]
+pub struct RoomArt {
+    pub wall: String,
+    pub color: String,
+    pub water_kind: usize,
+    pub decorations: Vec<Decoration>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Decoration {
+    pub symbol: String,
+    pub frame: usize,
+    pub layer: i32,
+    pub x: f32,
+    pub y: f32,
+    pub sx: f32,
+    pub sy: f32,
+    pub alpha: f32,
+}
 impl Default for Grid {
     fn default() -> Self {
-        Self(Box::new([Tile::default(); WIDTH * HEIGHT]))
+        Self(
+            Box::new([Tile::default(); WIDTH * HEIGHT]),
+            RoomArt::default(),
+        )
     }
 }
 impl Grid {
@@ -58,3 +81,11 @@ impl Grid {
         self.0[row * WIDTH + col]
     }
 }
+
+/// Coordinates within a fixed-layout land. Y increases downwards.
+pub type Coord = (i32, i32);
+pub struct Room {
+    pub name: String,
+    pub grid: Grid,
+}
+pub type Land = std::collections::BTreeMap<Coord, Room>;

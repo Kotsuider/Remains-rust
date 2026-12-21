@@ -1,4 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod animation;
+mod camera;
 mod graphics;
 mod hud;
 
@@ -38,15 +40,15 @@ impl Controls {
     }
     fn consume(&mut self) -> Input {
         use KeyCode::*;
-        let active = |a, b| {
-            [a, b]
-                .iter()
-                .any(|k| self.held.contains(k) || self.pressed.contains(k)) as i8
-        };
+        let pressed = |k| self.held.contains(&k) || self.pressed.contains(&k);
+        let active = |a, b| i8::from(pressed(a) || pressed(b));
         let input = Input {
             horizontal: active(KeyD, ArrowRight) - active(KeyA, ArrowLeft),
-            up: self.held.contains(&KeyE) || self.pressed.contains(&KeyE),
-            jump: active(KeyW, ArrowUp) != 0,
+            run: active(ShiftLeft, ShiftRight) != 0,
+            up: !pressed(KeyZ)
+                && (active(KeyE, ArrowUp) != 0 || pressed(KeyW))
+                && active(KeyS, ArrowDown) == 0,
+            jump: active(KeyW, ArrowUp) != 0 || pressed(KeyZ),
             down: active(KeyS, ArrowDown) != 0,
             reset: self.pressed.contains(&KeyR),
         };
@@ -85,10 +87,16 @@ const SCENARIOS: [Scenario; 4] = [
 ];
 
 struct App {
-    grids: Vec<remains_import::Grid>,
+    land: remains_import::Land,
+    textures: remains_import::Textures,
+    origins: [remains_import::Coord; 4],
+    room: remains_import::Coord,
     scenario: usize,
     display: Option<(Arc<Window>, Graphics)>,
     world: World,
+    pose: animation::Pose,
+    camera: camera::Camera,
+    player: remains_import::player::Player,
     clock: Clock,
     controls: Controls,
     last: Instant,
@@ -102,16 +110,25 @@ struct App {
 }
 
 impl App {
+    fn show_room(&mut self) {
+        self.camera.enter(self.world.sample(1.));
+        if let Some((window, gpu)) = &self.display {
+            let (x, y) = self.room;
+            let label = format!("{}   ROOM {x}-{y}", SCENARIOS[self.scenario].label);
+            gpu.set_room(&self.land[&self.room].grid, &label, &self.textures);
+            window.request_redraw();
+        }
+    }
+
     fn select(&mut self, index: usize) {
+        self.room = self.origins[index];
         self.scenario = index;
         let case = &SCENARIOS[index];
         self.world = World::at(case.start);
+        self.pose = Default::default();
         self.clock = Clock::default();
         self.reset_time();
-        if let Some((window, gpu)) = &self.display {
-            gpu.set_room(&self.grids[index], case.label);
-            window.request_redraw();
-        }
+        self.show_room();
     }
 
     fn running(&self) -> bool {
@@ -137,6 +154,10 @@ impl App {
             for _ in 0..self.clock.advance(now - self.last) {
                 let input = if self.smoke {
                     match self.scenario {
+                        0 if self.world.ticks >= 30 => Input {
+                            horizontal: -1,
+                            ..Default::default()
+                        },
                         1 if self.world.ticks >= 8 => Input {
                             horizontal: 1,
                             ..Default::default()
@@ -150,20 +171,31 @@ impl App {
                 } else {
                     self.controls.consume()
                 };
-                self.world.tick(&self.grids[self.scenario], input);
+                if input.reset {
+                    self.select(self.scenario);
+                    break;
+                }
+                if self.world.tick_land(&self.land, &mut self.room, input) {
+                    self.show_room();
+                } else {
+                    self.pose.tick(&self.world);
+                    self.camera.tick(self.world.sample(1.));
+                }
             }
         }
         self.last = now;
         let alpha = self.clock.alpha();
-        let Some((window, gpu)) = &self.display else {
+        let Some((window, gpu)) = &mut self.display else {
             return;
         };
         let t = (self.world.ticks as f64 + alpha) / HZ as f64;
+        gpu.set_pose(&self.player, self.pose);
         match gpu.draw(
             self.world.sample(alpha),
             self.world.height() as f32,
             t as f32,
             !running,
+            (&self.camera, alpha),
         ) {
             Ok(true) => self.frames += 1,
             Ok(false) => {
@@ -176,24 +208,41 @@ impl App {
             }
         }
         let elapsed = now - self.stats;
-        if self.smoke && self.world.ticks >= u64::from(HZ) && self.frames >= 2 {
+        if self.smoke
+            && self.world.ticks
+                >= if self.scenario == 0 {
+                    72
+                } else {
+                    u64::from(HZ)
+                }
+            && self.frames >= 2
+        {
             use remains_sim::{Support, Water};
             let point = self.world.sample(1.);
-            let ok = match self.scenario {
-                0 => self.world.support() == Support::Solid && point.y == 320.,
-                1 => {
-                    self.world.support() == Support::Slope
-                        && (point.x + point.y - 1520.).abs() < 1e-6
-                }
-                2 => self.world.water() == Water::Swimming,
-                3 => self.world.support() == Support::Ladder && point.x == 1415.,
-                _ => false,
-            };
+            use remains_import::player::Clip;
+            let expected = [Clip::Trot, Clip::Up, Clip::Swim, Clip::Ladder][self.scenario];
+            let ok = self.pose.clip == expected
+                && match self.scenario {
+                    0 => {
+                        self.room == (0, 0)
+                            && self.world.support() == Support::Solid
+                            && point.x > 1700.
+                    }
+                    1 => {
+                        self.world.support() == Support::Slope
+                            && (point.x + point.y - 1520.).abs() < 1e-6
+                    }
+                    2 => self.world.water() == Water::Swimming,
+                    3 => self.world.support() == Support::Ladder && point.x == 1415.,
+                    _ => false,
+                };
             let report = format!(
-                "{}: {:?} {:?}, {point:?}, {} ticks, {} frames, {}",
+                "{} / {}: {:?} {:?}, {:?}, {point:?}, {} ticks, {} frames, {}",
                 SCENARIOS[self.scenario].label,
+                self.land[&self.room].name,
                 self.world.support(),
                 self.world.water(),
+                self.pose,
                 self.world.ticks,
                 self.frames,
                 gpu.adapter
@@ -214,7 +263,7 @@ impl App {
             let fps = self.frames as f64 / elapsed.as_secs_f64().max(0.001);
             window.set_title(&format!(
                 "Remains Rust   /   {}   /   {:?} · {:?}   /   {fps:.0} FPS   /   tick {}   /   {}",
-                SCENARIOS[self.scenario].name,
+                self.land[&self.room].name,
                 self.world.support(),
                 self.world.water(),
                 self.world.ticks,
@@ -242,11 +291,12 @@ impl ApplicationHandler for App {
         };
         match pollster::block_on(Graphics::new(
             window.clone(),
-            &self.grids[self.scenario],
+            &self.land[&self.room].grid,
             SCENARIOS[self.scenario].label,
         )) {
             Ok(gpu) => {
                 self.display = Some((window, gpu));
+                self.show_room();
                 self.reset_time();
             }
             Err(e) => self.fail(events, e),
@@ -298,6 +348,18 @@ impl ApplicationHandler for App {
                         _ => 3,
                     });
                 }
+                KeyCode::F6 if state.is_pressed() && !self.smoke => {
+                    self.camera.cycle();
+                    if let Some((window, _)) = &self.display {
+                        window.request_redraw();
+                    }
+                }
+                KeyCode::F5 if state.is_pressed() && !self.smoke => {
+                    if let Some((window, gpu)) = &mut self.display {
+                        gpu.textured = !gpu.textured;
+                        window.request_redraw();
+                    }
+                }
                 KeyCode::Space if state.is_pressed() => {
                     self.paused = !self.paused;
                     self.reset_time();
@@ -333,16 +395,38 @@ fn run(smoke: bool) -> Result<(), String> {
             return Err(format!("Неизвестный аргумент {arg:?}"));
         }
     }
-    let grids = remains_import::load_begin(&root, &SCENARIOS.map(|s| s.name)).map_err(|e| {
+    let (land, materials) = remains_import::load_land(&root).map_err(|e| {
         format!(
             "{}\n{e}\nПоместите RemainsRust.exe рядом с Remains.exe и проверьте файлы игры.",
             root.display()
         )
     })?;
+    let mut origins = [(0, 0); 4];
+    for (index, case) in SCENARIOS.iter().enumerate() {
+        origins[index] = land
+            .iter()
+            .find_map(|(&key, room)| (room.name == case.name).then_some(key))
+            .ok_or_else(|| format!("Rooms/rooms_begin.xml — нет {}", case.name))?;
+    }
+    let bank = std::fs::read(root.join("texture.swf")).map_err(|e| format!("texture.swf — {e}"))?;
+    let mut textures = remains_import::Textures::read(&bank, &materials)
+        .map_err(|e| format!("texture.swf — {e}"))?;
+    drop(bank);
+    textures
+        .load_scenery(&root, &land)
+        .map_err(|e| format!("Room graphics — {e}"))?;
+    let player = remains_import::player::Player::load(&root)
+        .map_err(|e| format!("pfe.swf visualPlayer — {e}"))?;
     let events = EventLoop::new().map_err(|e| e.to_string())?;
     events.set_control_flow(ControlFlow::Wait);
     let mut app = App {
-        grids,
+        land,
+        textures,
+        player,
+        pose: Default::default(),
+        camera: Default::default(),
+        room: origins[0],
+        origins,
         scenario: 0,
         display: None,
         world: World::at(SCENARIOS[0].start),
@@ -524,5 +608,61 @@ mod tests {
             70,
         );
         assert_eq!(slope.sample(1.).y, 480., "{:?}", slope.sample(1.));
+    }
+
+    #[test]
+    #[ignore = "requires REMAINS_GAME pointing to the base installation"]
+    fn installed_room_exits() {
+        let root = PathBuf::from(env::var_os("REMAINS_GAME").unwrap());
+        let (land, _) = remains_import::load_land(&root).unwrap();
+        let mut key = (1, 0);
+        let mut w = World::default();
+        let step = |world: &mut World, key: &mut remains_import::Coord, input: Input| {
+            for _ in 0..90 {
+                if world.tick_land(&land, key, input) {
+                    assert_eq!(world.sample(0.), world.sample(1.));
+                    return;
+                }
+            }
+            panic!("No exit at {key:?} {:?}", world.sample(1.));
+        };
+        step(
+            &mut w,
+            &mut key,
+            Input {
+                horizontal: -1,
+                ..Input::default()
+            },
+        );
+        assert_eq!(key, (0, 0));
+        assert_eq!(w.sample(1.).x, 1886.);
+        step(
+            &mut w,
+            &mut key,
+            Input {
+                horizontal: 1,
+                ..Input::default()
+            },
+        );
+        assert_eq!(key, (1, 0));
+        assert_eq!(w.sample(1.).x, 34.);
+        key = (2, 1);
+        w = World::at(Point { x: 950., y: 980. });
+        step(&mut w, &mut key, Input::default());
+        assert_eq!(key, (2, 2));
+        assert_eq!(w.sample(1.).y, 80.);
+        key = (4, 1);
+        w = World::at(Point { x: 1615., y: 180. });
+        step(
+            &mut w,
+            &mut key,
+            Input {
+                up: true,
+                ..Input::default()
+            },
+        );
+        assert_eq!(key, (4, 0));
+        assert_eq!(w.sample(1.).y, 990.);
+        assert_eq!(w.support(), remains_sim::Support::Ladder);
     }
 }

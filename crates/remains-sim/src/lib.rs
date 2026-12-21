@@ -1,7 +1,9 @@
 //! Deterministic stepping, independent of windowing and wall-clock time.
 mod terrain;
+mod travel;
 use std::time::Duration;
 use terrain::slope_near;
+use travel::{Exit, Side};
 
 pub const HZ: u32 = 30;
 const SECOND: u128 = 1_000_000_000;
@@ -29,6 +31,7 @@ impl Clock {
 #[derive(Clone, Copy, Default)]
 pub struct Input {
     pub horizontal: i8,
+    pub run: bool,
     pub up: bool,
     pub jump: bool,
     pub down: bool,
@@ -82,9 +85,14 @@ struct Body {
     support: Support,
     water: Water,
     walk: i8,
+    ladder_side: i8,
+    climbing_input: bool,
+    running: bool,
+    walk_ticks: u8,
     jump_left: u8,
     pass_shelf: bool,
     drop_top: Option<f64>,
+    exit: Option<Exit>,
 }
 
 impl Default for Body {
@@ -96,9 +104,14 @@ impl Default for Body {
             support: Support::Air,
             water: Water::Dry,
             walk: 0,
+            ladder_side: 0,
+            climbing_input: false,
+            running: false,
+            walk_ticks: 0,
             jump_left: 0,
             pass_shelf: false,
             drop_top: None,
+            exit: None,
         }
     }
 }
@@ -123,6 +136,7 @@ impl World {
     pub fn water(&self) -> Water {
         self.body.water
     }
+    // @as3 partial fe.World.step fe.unit.Unit.step | Fixed player tick only, no entity scheduling or effects.
     pub fn tick(&mut self, grid: &Grid, input: Input) {
         self.ticks += 1;
         if input.reset {
@@ -134,12 +148,28 @@ impl World {
             return;
         }
         self.prev = self.body.pos;
+        self.body.exit = None;
         self.body.forces();
         self.body.control(grid, input);
         self.body.run(grid);
         self.body.check_water(grid);
         if self.body.support != Support::Air && !input.jump {
             self.body.jump_left = 8;
+        }
+    }
+    pub fn running(&self) -> bool {
+        self.body.running
+    }
+    pub fn ladder_side(&self) -> i8 {
+        self.body.ladder_side
+    }
+    pub fn velocity(&self) -> Point {
+        self.body.speed
+    }
+    pub fn displacement(&self) -> Point {
+        Point {
+            x: self.body.pos.x - self.prev.x,
+            y: self.body.pos.y - self.prev.y,
         }
     }
     pub fn height(&self) -> f64 {
@@ -184,6 +214,7 @@ fn overlaps(grid: &Grid, p: Point, h: f64, mut hit: impl FnMut(usize, usize, f64
     }
 }
 
+// @as3 partial fe.unit.Unit.collisionAll fe.unit.Unit.collisionTile | Solid geometry only, no interactive objects.
 fn blocked(grid: &Grid, p: Point, h: f64) -> bool {
     let mut result = p.y < h;
     overlaps(grid, p, h, |_, _, _, solid| result |= solid);
@@ -191,6 +222,7 @@ fn blocked(grid: &Grid, p: Point, h: f64) -> bool {
 }
 
 impl Body {
+    // @as3 partial fe.unit.Unit.forces fe.unit.UnitPlayer.forces | Gravity, drag and water. External forces and perks pending.
     fn forces(&mut self) {
         if self.support == Support::Ladder {
             self.speed.y = 0.;
@@ -212,7 +244,9 @@ impl Body {
         } else {
             2.
         };
-        let limit = if self.support == Support::Slope || self.water == Water::Swimming {
+        let limit = if self.running {
+            SPEED * 2.
+        } else if self.support == Support::Slope || self.water == Water::Swimming {
             SPEED * 0.75
         } else if self.height == CROUCH {
             SPEED * 0.5
@@ -227,8 +261,18 @@ impl Body {
         }
     }
 
-    fn control(&mut self, grid: &Grid, input: Input) {
+    // @as3 partial fe.unit.UnitPlayer.control fe.unit.Unit.sit fe.unit.UnitPlayer.sit fe.unit.Unit.unsit | Movement, sprint and clearance. No dash, flight or stat modifiers.
+    fn control(&mut self, grid: &Grid, mut input: Input) {
+        self.running = false;
+        if !input.up {
+            self.climbing_input = false;
+        }
+        if input.up && self.climbing_input {
+            input.jump = false;
+        }
         if self.climb(grid, input) {
+            self.climbing_input = input.up;
+            self.walk_ticks = 0;
             return;
         }
         let grounded = self.support != Support::Air;
@@ -243,7 +287,25 @@ impl Body {
         } else if (!input.down || input.jump) && !blocked(grid, self.pos, STANDING) {
             self.height = STANDING;
         }
-        let speed = if swimming || self.support == Support::Slope {
+        // UnitPlayer.control counts continuous horizontal input even before Shift.
+        // Stamina drain is restricted to combat in UnitPlayer.actions.
+        let moving = input.horizontal != 0;
+        let winding_up = input.run && self.walk_ticks < 4;
+        self.walk_ticks = if moving {
+            self.walk_ticks.saturating_add(1)
+        } else {
+            0
+        };
+        self.running = input.run
+            && moving
+            && grounded
+            && self.height == STANDING
+            && self.support != Support::Slope
+            && !swimming
+            && !winding_up;
+        let speed = if self.running {
+            SPEED * 2.
+        } else if swimming || self.support == Support::Slope {
             SPEED * 0.75
         } else if self.height == CROUCH && grounded {
             SPEED * 0.5
@@ -258,7 +320,7 @@ impl Body {
             ACCEL * 0.1
         };
         let dir = f64::from(input.horizontal);
-        if dir != 0. && self.speed.x * dir < speed {
+        if !winding_up && dir != 0. && self.speed.x * dir < speed {
             self.speed.x = dir * (self.speed.x * dir + accel).min(speed);
         }
         self.walk = input.horizontal;
@@ -290,6 +352,7 @@ impl Body {
         self.pass_shelf = self.drop_top.is_some() || (input.down && !grounded);
     }
 
+    // @as3 partial fe.unit.Unit.run | Substeps and axis resolution for the player.
     fn run(&mut self, grid: &Grid) {
         if self.support == Support::Ladder {
             self.move_ladder(grid);
@@ -320,6 +383,11 @@ impl Body {
             x: self.pos.x + dx,
             ..self.pos
         };
+        if next.x < HALF_WIDTH {
+            self.request_exit(Side::Left);
+        } else if next.x >= WIDTH as f64 * CELL - HALF_WIDTH {
+            self.request_exit(Side::Right);
+        }
         let mut x = next.x.clamp(HALF_WIDTH, WIDTH as f64 * CELL - HALF_WIDTH);
         let mut highest = next.y;
         overlaps(grid, next, self.height, |col, _, top, solid| {
@@ -370,6 +438,11 @@ impl Body {
             y: self.pos.y + dy,
             ..self.pos
         };
+        if next.y < self.height {
+            self.request_exit(Side::Up);
+        } else if next.y > HEIGHT as f64 * CELL {
+            self.request_exit(Side::Down);
+        }
         let mut y = next.y.clamp(self.height, HEIGHT as f64 * CELL);
         let mut support = if next.y > y {
             Support::Solid

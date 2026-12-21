@@ -18,6 +18,7 @@ pub(super) fn slope_near(grid: &Grid, pos: Point, lo: f64, hi: f64) -> Option<f6
 
 impl Body {
     // Unit.checkWater runs after movement. Forces see this state on the next tick.
+    // @as3 partial fe.unit.Unit.checkWater | Two immersion probes. Oxygen and hazards pending.
     pub(super) fn check_water(&mut self, grid: &Grid) {
         let wet = |fraction: f64| {
             grid.sample(self.pos.x, self.pos.y - self.height * fraction)
@@ -59,6 +60,7 @@ impl Body {
         false
     }
 
+    // @as3 partial fe.unit.Unit.checkStairs fe.unit.UnitPlayer.control | Ladder alignment, ascent, descent and release.
     pub(super) fn climb(&mut self, grid: &Grid, input: Input) -> bool {
         let attached = self.support == Support::Ladder;
         if attached && input.jump && !input.up {
@@ -80,10 +82,12 @@ impl Body {
             return false;
         }
         let y = self.pos.y + if input.down { 2. } else { -1. };
-        let offsets: &[f64] = if input.down && self.support == Support::Shelf {
-            &[0., -20., 20.]
-        } else {
+        // Accept a rail touched by either side of the body, then align once.
+        // When attached, never snap to a second ladder in an adjacent cell.
+        let offsets: &[f64] = if attached {
             &[0.]
+        } else {
+            &[0., -HALF_WIDTH + 0.01, HALF_WIDTH - 0.01]
         };
         for &offset in offsets {
             let x = self.pos.x + offset;
@@ -104,7 +108,23 @@ impl Body {
             {
                 continue;
             }
+            if !attached && (x - self.pos.x).abs() > HALF_WIDTH + CELL / 2. {
+                continue;
+            }
+            // Avoid dragging the body through a wall during the snap.
+            if blocked(
+                grid,
+                Point {
+                    x: (self.pos.x + x) * 0.5,
+                    ..self.pos
+                },
+                STANDING,
+            ) {
+                continue;
+            }
             self.pos.x = x;
+            self.ladder_side = tile.stair;
+            self.speed.x = 0.;
             self.height = STANDING;
             self.walk = 0;
             self.jump_left = 0;

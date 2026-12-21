@@ -2,9 +2,9 @@
 //! No AVM instructions are executed.
 use super::Result;
 
-struct Cursor<'a>(&'a [u8]);
+pub(crate) struct Cursor<'a>(pub(crate) &'a [u8]);
 impl<'a> Cursor<'a> {
-    fn take(&mut self, len: usize) -> Result<&'a [u8]> {
+    pub(crate) fn take(&mut self, len: usize) -> Result<&'a [u8]> {
         let (value, rest) = self
             .0
             .split_at_checked(len)
@@ -12,10 +12,10 @@ impl<'a> Cursor<'a> {
         self.0 = rest;
         Ok(value)
     }
-    fn u16(&mut self) -> Result<u16> {
+    pub(crate) fn u16(&mut self) -> Result<u16> {
         Ok(u16::from_le_bytes(self.take(2)?.try_into()?))
     }
-    fn u32(&mut self) -> Result<u32> {
+    pub(crate) fn u32(&mut self) -> Result<u32> {
         Ok(u32::from_le_bytes(self.take(4)?.try_into()?))
     }
     fn varint(&mut self) -> Result<usize> {
@@ -66,6 +66,21 @@ pub fn all_data(swf: &[u8]) -> Result<&str> {
     if c.u32()? as usize != swf.len() {
         return Err("Размер SWF не совпадает с заголовком".into());
     }
+    let mut table = None;
+    visit_tags(c.0, |kind, tag| {
+        if kind == 82 && table.is_none() {
+            table = table_in_abc(tag)?;
+        }
+        Ok(())
+    })?;
+    table.ok_or_else(|| "Таблица AllData не найдена в DoABC".into())
+}
+
+pub(crate) fn visit_tags<'a>(
+    body: &'a [u8],
+    mut visit: impl FnMut(u16, &'a [u8]) -> Result<()>,
+) -> Result<()> {
+    let mut c = Cursor(body);
     let bits = usize::from(*c.0.first().ok_or("Нет RECT")? >> 3);
     c.take((5 + 4 * bits).div_ceil(8) + 4)?;
     loop {
@@ -75,17 +90,12 @@ pub fn all_data(swf: &[u8]) -> Result<&str> {
             len = c.u32()? as usize;
         }
         let tag = c.take(len)?;
-        match header >> 6 {
-            0 => break,
-            82 => {
-                if let Some(xml) = table_in_abc(tag)? {
-                    return Ok(xml);
-                }
-            }
-            _ => (),
+        let kind = header >> 6;
+        if kind == 0 {
+            return Ok(());
         }
+        visit(kind, tag)?;
     }
-    Err("Таблица AllData не найдена в DoABC".into())
 }
 
 #[cfg(test)]
