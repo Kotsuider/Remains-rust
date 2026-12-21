@@ -66,15 +66,11 @@ impl Exit {
 
 // The original probes the destination with a box four pixels narrower than the body.
 // It tests the entire physical cell, even for a partial tile.
-// @as3 partial fe.loc.Location.collisionUnit | Destination probe for static exits only.
 fn entry_clear(half_width: f64, grid: &Grid, p: Point, height: f64) -> bool {
-    let radius = half_width - 2.;
-    let left = ((p.x - radius) / CELL).floor() as usize;
-    let right = ((p.x + radius) / CELL).floor() as usize;
-    let top = ((p.y - height) / CELL).floor() as usize;
-    let bottom = (p.y / CELL).floor() as usize;
-    (left..=right.min(WIDTH - 1))
-        .all(|x| (top..=bottom.min(HEIGHT - 1)).all(|y| grid.at(x, y).phis == 0))
+    // Only the physics code is read during a transition. Share immutable cells by code.
+    let runtime = remains_logic::Runtime::default();
+    let result = runtime.collision_unit(grid, p.x, p.y, half_width * 2. - 4., height);
+    matches!(result, Ok(false))
 }
 
 impl World {

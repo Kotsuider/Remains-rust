@@ -1,0 +1,22 @@
+<cases>
+  <Room name="basic"/>
+  <Room name="a" x="-4" y="12" z="3"><options level="6" tip="passroof" back="c"/></Room>
+  <Room name="b"><options tip="uniq" level="3"/></Room>
+  <Room name="c"><options test="0" uniq="0" nornd="0" level="4"/></Room>
+  <Form/>
+  <Form id="A" m="B" ed="1" vid="-1" hp="-1" thre="0" mat="4" rear="0" shelf="0" stair="-1"/>
+  <Form id="C" ed="2" vid="5" back="D" hp="78" thre="3" indestruct="1" phis="3" diagon="-1" lurk="2"/>
+  <BlitAnim/>
+  <BlitAnim y="7" len="19" ff="3" rf="4" df="0.375" rep="0" stab="1"/>
+  <LandAct id="a"/>
+  <LandAct id="b" tip="base" dif="2.5" biom="3" conf="4" stage="5" limit="6" rnd="0" test="1" fin="8" autolevel="0" prob="2" list="7" locx="4" locy="2" mx="3" my="6" acc="0" exit="door" loadscr="9">
+    <options xp="500" color="abc" backwall="w" border="b" fon="f" music="song" postmusic="0" rad="0.5" wrad="2" wtip="3" wopac="0.75" wdam="4" wtipdam="5" vis="0.25" darkness="1" art="fire"/>
+  </LandAct>
+  <Quest id="probeEmpty"/>
+  <Quest id="probeSaved" main="0" trigger="probeTrigger" invis="1" empl="npc" begdial="b" enddial="e" endscr="s" hidden="1" us="0" nn="1" give="thing" pay="7" sp="2" xp="3" rep="4" report="r">
+    <q id="child" collect="item" kol="5" del="0" coltip="2" result="0"/>
+  </Quest>
+  <Room/>
+  <LandAct/>
+  <Form id="D" ed="0x10" mat="0xA" hp="12.5" thre="-2" phis="-3" />
+</cases>

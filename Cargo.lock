@@ -1350,9 +1350,18 @@ dependencies = [
  "flate2",
  "quick-xml",
  "remains-data",
+ "remains-logic",
  "swf",
  "tiny-skia",
  "zune-jpeg",
+]
+
+[[package]]
+name = "remains-logic"
+version = "0.1.0"
+dependencies = [
+ "quick-xml",
+ "remains-data",
 ]
 
 [[package]]
@@ -1369,6 +1378,7 @@ name = "remains-sim"
 version = "0.1.0"
 dependencies = [
  "remains-data",
+ "remains-logic",
 ]
 
 [[package]]

@@ -1,0 +1,98 @@
+private function fields(label:String,obj:Object,names:String):void {
+    var keys:Array=names.split(" ");
+    for(var i:int=0;i<keys.length;i++){
+        var key:String=keys[i];
+        trace("L0",label,key,String(obj[key]));
+    }
+}
+public function probe(e:Event):void {
+    var w:Object=World.w;
+    if(!w.allLandsLoaded || !w.textLoaded) return;
+    removeEventListener(Event.ENTER_FRAME,probe);
+    try {
+        mainMenu.mainMenuOff();
+        w.newGame(-1,"Probe",{dif:2,propusk:false});
+        w.newGame1();
+        w.newGame2();
+        trace("L0","Construct","AllData",new AllData()!=null);
+        trace("L0","Construct","GameData",new GameData()!=null);
+        trace("L0","Construct","Res",new Res()!=null);
+        trace("L0","Construct","Snd",new Snd()!=null);
+        trace("L0","Construct","LootGen",new LootGen()!=null);
+        trace("L0","Construct","RoomsCamp",new RoomsCamp()!=null);
+        trace("L0","Construct","RoomsCanter",new RoomsCanter()!=null);
+        trace("L0","Construct","RoomsEncl",new RoomsEncl()!=null);
+        trace("L0","Construct","RoomsMane",new RoomsMane()!=null);
+        trace("L0","Construct","RoomsMbase",new RoomsMbase()!=null);
+        trace("L0","Construct","RoomsPi",new RoomsPi()!=null);
+        trace("L0","Construct","RoomsPlant",new RoomsPlant()!=null);
+        trace("L0","Construct","RoomsProb",new RoomsProb()!=null);
+        trace("L0","Construct","RoomsSerial",new RoomsSerial()!=null);
+        trace("L0","Construct","RoomsSerial2",new RoomsSerial2()!=null);
+        trace("L0","Construct","RoomsSewer",new RoomsSewer()!=null);
+        trace("L0","Construct","RoomsStable",new RoomsStable()!=null);
+        var data:XML=new XML('LEVEL_ZERO_CASES');
+        var rows:XMLList=data.children();
+        var obj:Object;
+        for(var i:int=0;i<rows.length();i++){
+            var node:XML=rows[i];
+            var kind:String=String(node.localName());
+            var label:String=kind+i;
+            if(kind=="Room") fields(label,new Room(node),"id tip rx ry rz lvl back kol rnd");
+            if(kind=="Form") fields(label,new Form(node),"id idMirror tip vid front back rear mat hp thre indestruct phis shelf diagon stair lurk");
+            if(kind=="LandAct") fields(label,new LandAct(node),"id tip begLocX begLocY mLocX mLocY dif biom conf gameStage lootLimit list rnd autoLevel test fin prob exitProb loadScr xp rad wrad wdam wtipdam tipWater color sndMusic postMusic fon backwall border visMult opacWater darkness artFire access visited passed");
+            if(kind=="BlitAnim") fields(label,new BlitAnim(node),"id firstf maxf retf replay st stab f df");
+            if(kind=="Quest"){
+                var saved:Object=null;
+                if(String(node.attribute("id"))=="probeSaved") saved={state:2,est:3,gived:4,invis:false,subs:{child:{state:1,est:2}}};
+                obj=new Quest(node,saved);
+                fields(label,obj,"id nazv info empl main sub nsub auto isCheck nn collect colTip isDel give est kol canBeUse gived pay hidden invis result report begDial endDial endScript state sp xp rep trigger triggerSet");
+                trace("L0",label,"children",obj.subs.length);
+                if(saved!=null){
+                    fields("Child",obj.subs[0],"id nazv sub nsub collect kol est colTip isDel result state");
+                    trace("L0",label,"link",obj.subsId["child"]==obj.subs[0] && obj.subs[0].par==obj);
+                    trace("L0",label,"triggerValue",w.game.triggers["probeTrigger"]);
+                }
+            }
+        }
+        fields("Tile",new Tile(-2,24),"X Y phX1 phX2 phY1 phY2 hp place grav shelf phis");
+        fields("Pt",new Pt(),"X Y dx dy sloy stay in_chain");
+        fields("Trasser",new Trasser(),"X Y dx dy ddx ddy stay liv explRadius");
+        obj=new Camera(w);
+        fields("Camera",obj,"X Y screenX screenY moved maxsx maxsy maxvx maxvy scaleV scaleS showX");
+        trace("L0","Camera","owner",obj.w==w);
+        var view:MovieClip=new MovieClip();
+        obj=new Sats(view);
+        fields("Sats",obj,"od odv odd limOd active skillConf");
+        trace("L0","Sats","visible",view.visible);
+        trace("L0","Sats","order",view.getChildAt(0)==obj.trasser && view.getChildAt(1)==obj.radius);
+        trace("L0","Sats","queues",obj.que.length+obj.units.length);
+        obj=new visualPlayer();
+        var names:Array="cryst fetter inh osn rat shit svet".split(" ");
+        for(i=0;i<names.length;i++) trace("L0","Visual",names[i],obj[names[i]]!=null);
+        var ui:Object=new MovieClip();
+        ui.input=new MovieClip();ui.butEnter=new MovieClip();ui.butClose=new MovieClip();
+        ui.help=new MovieClip();ui.list1=new MovieClip();ui.list2=new MovieClip();
+        ui.help.text="";ui.list1.text="";ui.list2.text="";
+        obj=new Consol(ui,"seed");
+        trace("L0","Console","hidden",!ui.visible && !ui.help.visible && !ui.list1.visible && !ui.list2.visible);
+        trace("L0","Console","history",obj.ist[0]);
+        trace("L0","Console","handlers",ui.input.hasEventListener("keyDown") && ui.butEnter.hasEventListener("click") && ui.butClose.hasEventListener("click"));
+        var menu:Object=new MovieClip();
+        menu.target=new MovieClip(); menu.displ1=new MovieClip(); menu.pistol=new MovieClip();
+        var sky:Object=new MovieClip();
+        sky.tuchi=new MovieClip();sky.maska=new MovieClip();
+        obj=new Displ(menu,sky);
+        trace("L0","Displ","mask",sky.tuchi.mask==sky.maska);
+        trace("L0","Displ","screen",sky.tuchi.blendMode=="screen");
+        trace("L0","Displ","cache",sky.tuchi.cacheAsBitmap && sky.maska.cacheAsBitmap);
+        obj=new TextLoader("lang.xml",true);
+        fields("Text",obj,"textFile progressLoad loaded errLoad n");
+        var before:int=GrLoader.kol;
+        obj=new GrLoader(42,"texture.swf",w.grafon);
+        trace("L0","Graphics","delta",GrLoader.kol-before);
+        obj.loader.close();
+        fields("Graphics",obj,"id isLoad progressLoad");
+    }catch(err:Error){trace("ERROR",err,err.getStackTrace());}
+    trace("DONE");
+}

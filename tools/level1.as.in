@@ -1,0 +1,69 @@
+public function probe(e:Event):void {
+    var w:Object=World.w;
+    if(!w.allLandsLoaded || !w.textLoaded) return;
+    removeEventListener(Event.ENTER_FRAME,probe);
+    try {
+        mainMenu.mainMenuOff();
+        w.newGame(-1,"Probe",{dif:2,propusk:false});
+        w.newGame1();w.newGame2();
+        trace("L1","room",w.loc.id);
+        var g:Object=w.gg;
+        var i:int=0;
+        var game:Object=w.game;
+        game.addLimit("rust_probe",2);
+        game.addLimit("rust_probe",2);
+        trace("L1","limit",game.getLimit("rust_probe"));
+        game.addLimit("rust_probe",1);
+        trace("L1","cached",game.getLimit("rust_probe"));
+        var anim:Object=new BlitAnim(new XML("<a ff='2' len='4' df='1.5' rf='1' rep='1'/>"));
+        for(i=0;i<5;i++){anim.step();trace("L1","frame"+i,anim.f);}
+        var a:Object=new Obj();
+        var b:Object=new Obj();
+        a.scX=b.scX=40; a.scY=b.scY=60;a.bindMove(20,80);b.bindMove(60,80);
+        trace("L1","edge",a.areaTest(b));
+        b.bindMove(59,80);trace("L1","inside",a.areaTest(b));
+        trace("L1","distance",a.getRasst2(b));
+        var t:Object=new Tile(3,5);
+        t.diagon=1;t.setZForm(2);t.thre=3;
+        trace("L1","height",t.getMaxY(130));
+        trace("L1","threshold",t.udar(2));trace("L1","hit",t.udar(3));trace("L1","hp",t.hp);
+        for(i=0;i<8;i++){
+            trace("L1","solid"+i,w.loc.collisionUnit(i*190+35,i*117,36,55));
+        }
+        var box:Object=new Box(w.loc,"woodbox",3,2);
+        box.X1=121;box.X2=154;box.Y1=180;box.Y2=219;t.phis=1;
+        trace("L1","box",box.collisionTile(t));trace("L1","boxEdge",box.collisionTile(t,0,1));
+        w.pers.upChance=0;
+        for(i=-3;i<=5;i++)trace("L1","chance"+i,g.inter.getChance(i));
+        w.pers.upChance=1;trace("L1","boost",g.inter.getChance(0));
+        w.pers.xpDelta=5000;
+        for(i=0;i<=30;i+=3)trace("L1","xp"+i,w.pers.xpProgress(i));
+        trace("L1","self",g.isMeet(g));
+        trace("L1","missing",g.isMeet(null));
+        trace("L1","force",g.throwForceRelat());
+        var weapon:Object=new Weapon(g,"bat");
+        weapon.damAdd=4; weapon.damMult=1.5; weapon.skillPlusDam=1.25;
+        trace("L1","damage",weapon.resultDamage(20,2));
+        var magic:Object=new WMagic(g,"bat");
+        magic.damAdd=4;magic.damMult=1.5;
+        trace("L1","magic",magic.resultDamage(20,2));
+        var ant:Object=new UnitAnt();
+        ant.stay=true;ant.dx=2;ant.jumpdy=10;ant.accel=3;ant.storona=1;ant.jump(0.5);
+        trace("L1","antX",ant.dx);trace("L1","antY",ant.dy);
+        var bot:Object=new UnitAIRobot();
+        bot.stay=true;bot.jumpdy=10;bot.jump(0.75);trace("L1","robot",bot.dy);
+        var boss:Object=new UnitBossNecr();
+        boss.jumpdy=15;boss.stay=true;boss.jump();trace("L1","boss",boss.dy);
+        for(i=-4;i<=4;i++){trace("L1","number"+i,Res.numb(i*1.25));trace("L1","pan"+i,Snd.pan(i*125));}
+        w.loc.space[2][3].visi=0.25;
+        w.grafon.setLight();trace("L1","light",w.grafon.lightBmp.getPixel32(2,4));
+        for(i=0;i<=90;i++)trace("L1","key"+i,w.ctr.permissKey(i));
+        var sats:Object=new Sats(new MovieClip());
+        trace("L1","empty",sats.getReady());sats.que.push({un:null});trace("L1","ready",sats.getReady());
+        trace("L1","mass",PipPage.mass("12"));
+        trace("L1","red",PipPage.red("a"));
+        w.t_battle=0;w.loc.t_alarm=0;w.land.loc_t=121;
+        trace("L1","out",w.possiblyOut());w.t_battle=1;trace("L1","battle",w.possiblyOut());
+    } catch(err:Error){trace("ERROR",err,err.getStackTrace());}
+    trace("DONE");
+}

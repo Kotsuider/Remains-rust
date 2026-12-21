@@ -2,19 +2,22 @@
 import argparse
 from collections import Counter, defaultdict
 from pathlib import Path
+if __package__:
+    from .level_one import plan
+else:
+    from level_one import plan
 import re
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "Docs/porting-map.md"
 SCRIPTS = ROOT / "extracted/pfe/scripts"
-STATES = {"partial": "Частично", "ported": "Перенесено", "verified": "Сверено"}
+STATES = {"generated": "Сгенерировано", "partial": "Частично", "ported": "Перенесено", "verified": "Сверено"}
 NEXT = {
     "fe.unit.Unit.getXmlParam": "Параметры тела и скорости из данных персонажа",
     "fe.unit.UnitPlayer.setWeaponPos": "Точка крепления оружия",
     "fe.unit.UnitPlayer.changeArmor": "Выбор слоёв экипировки",
     "fe.loc.Location.setDoor": "Размещение дверей",
     "fe.loc.Location.setObjects": "Объекты и триггеры комнаты",
-    "fe.graph.Grafon.setLight": "Свет и управление источниками освещения",
 }
 METHOD = re.compile(r"^\s*(?:(?:public|private|internal|protected|static|final|override)\s+)+"
                     r"function\s+((?:(?:get|set)\s+)?[\w$]+)\s*\(")
@@ -174,6 +177,7 @@ def write_layers(classes, methods, states):
         by_level[level].append(key)
     out = ["# Уровни переноса AS3", "",
         "[Статусы и ссылки на Rust](porting-map.md) · [Генератор](../tools/porting_map.py)", "",
+        "[Реализация уровня 0 и порядок работы](port.md#уровень-0) · [Генератор полей](../tools/class_fields.py)", "",
         "Начинайте с уровня 0. На нём находятся описания классов, поля и конструкторы "
         "без обнаруженных вызовов. Остальные методы без зависимостей попадают на уровень 1. "
         "Каждый следующий уровень выше самой глубокой прямой зависимости на единицу. "
@@ -196,6 +200,8 @@ def write_layers(classes, methods, states):
                 "", ", ".join(f"`{k}`" for k in members), "", "</details>", ""]
     for level, keys in sorted(by_level.items()):
         out.extend([f'<a id="level-{level}"></a>', "", f"## Уровень {level}", ""])
+        if level == 1:
+            out.extend(["[План переноса по подсистемам](level-1.md)", ""])
         if level == 0:
             out.extend(["<details><summary>Описания классов и полей</summary>", "",
                         ", ".join(f"`{k}`" for k in sorted(classes)), "", "</details>", ""])
@@ -230,11 +236,12 @@ def generate():
         "| Состояние | Методов | Критерий |", "|---|---:|---|",
         f"| Сверено | {counts['verified']} | Есть проверка поведения против AIR |",
         f"| Перенесено | {counts['ported']} | Все известные ветки реализованы |",
+        f"| Сгенерировано | {counts['generated']} | Есть перевод тела на Rust. Подключение зависимостей и сверка учитываются отдельно |",
         f"| Частично | {counts['partial']} | Перенесена часть поведения |",
         f"| В плане | {len(NEXT)} | Ближайшие задачи |",
         f"| Без отметки | {len(methods)-len(mapped)-len(NEXT)} | Соответствие пока не указано |",
         "", "## Реализация", "",
-        "При нескольких реализациях метод засчитывается один раз по наименее полному статусу.",
+        "У методов с машинным переводом показываем статус «Сгенерировано». В таблице ниже сохранены и отдельные частичные реализации клиента.",
         "", "| Уровень | AS3 | Статус | Rust | Что охвачено |", "|---|---|---|---|---|",
     ]
     for k in sorted(mapped, key=lambda k: (levels[k], k)):
@@ -245,7 +252,7 @@ def generate():
     out.extend(["", "## Обновление", "",
         "Над функцией Rust поставьте строку вида "
         "`// @as3 partial fe.unit.Unit.run | Player motion only.` "
-        "Имена методов разделяются пробелами. Допустимы `partial`, `ported`, `verified`. "
+        "Имена методов разделяются пробелами. Допустимы `partial`, `ported`, `verified`. Статус `generated` выставляет генератор уровня 1. "
         "Для `verified` укажите проверку в комментарии. Перенесённые задачи удалите из NEXT в генераторе.",
         "", "После `cargo fmt` запустите `python tools/porting_map.py`. "
         "Опция `--check` проверяет актуальность без записи. Требуются Python 3.9+ и "
@@ -265,7 +272,8 @@ def generate():
             if group:
                 out.append(f"- **{title}** — " + ", ".join(group))
         out.extend(["", "</details>", ""])
-    return {OUTPUT: "\n".join(out), OUTPUT.with_name("porting-levels.md"): layers}
+    return {OUTPUT: "\n".join(out), OUTPUT.with_name("porting-levels.md"): layers,
+            OUTPUT.with_name("level-1.md"): plan(levels, states)}
 
 
 if __name__ == "__main__":

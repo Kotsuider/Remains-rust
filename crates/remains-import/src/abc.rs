@@ -32,6 +32,10 @@ impl<'a> Cursor<'a> {
 }
 
 fn table_in_abc(data: &[u8]) -> Result<Option<&str>> {
+    xml_in_abc(data, b"<all>", &["<mat ", "<unit ", "<weapon "])
+}
+
+fn xml_in_abc<'a>(data: &'a [u8], prefix: &[u8], required: &[&str]) -> Result<Option<&'a str>> {
     let mut c = Cursor(data);
     c.take(4)?; // flags
     let name_len = c.0.iter().position(|&x| x == 0).ok_or("Нет имени DoABC")?;
@@ -47,9 +51,9 @@ fn table_in_abc(data: &[u8]) -> Result<Option<&str>> {
     for _ in 1..c.varint()? {
         let len = c.varint()?;
         let bytes = c.take(len)?;
-        if bytes.starts_with(b"<all>") {
+        if bytes.starts_with(prefix) {
             let text = std::str::from_utf8(bytes)?;
-            if text.contains("<mat ") && text.contains("<unit ") && text.contains("<weapon ") {
+            if required.iter().all(|pattern| text.contains(pattern)) {
                 return Ok(Some(text));
             }
         }
@@ -58,6 +62,20 @@ fn table_in_abc(data: &[u8]) -> Result<Option<&str>> {
 }
 
 pub fn all_data(swf: &[u8]) -> Result<&str> {
+    find_table(swf, "AllData", table_in_abc)
+}
+
+pub fn game_data(swf: &[u8]) -> Result<&str> {
+    find_table(swf, "GameData", |tag| {
+        xml_in_abc(tag, b"<game>", &["<land ", "<quest "])
+    })
+}
+
+fn find_table<'a>(
+    swf: &'a [u8],
+    name: &str,
+    parse: impl Fn(&'a [u8]) -> Result<Option<&'a str>>,
+) -> Result<&'a str> {
     let mut c = Cursor(swf);
     if c.take(3)? != b"FWS" {
         return Err("Для pfe.swf требуется профиль FWS".into());
@@ -69,11 +87,11 @@ pub fn all_data(swf: &[u8]) -> Result<&str> {
     let mut table = None;
     visit_tags(c.0, |kind, tag| {
         if kind == 82 && table.is_none() {
-            table = table_in_abc(tag)?;
+            table = parse(tag)?;
         }
         Ok(())
     })?;
-    table.ok_or_else(|| "Таблица AllData не найдена в DoABC".into())
+    table.ok_or_else(|| format!("Таблица {name} не найдена в DoABC").into())
 }
 
 pub(crate) fn visit_tags<'a>(

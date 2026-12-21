@@ -2,6 +2,7 @@
 pub(crate) mod scenery;
 mod shapes;
 use super::Result;
+use remains_data::classes::{AppearStatics, Clip as DisplayClip, Value};
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
     path::Path,
@@ -109,10 +110,44 @@ fn palette(rgb: u32) -> ColorTransform {
     }
 }
 
+fn layer_tints(appearance: &AppearStatics) -> [Option<ColorTransform>; 5] {
+    std::array::from_fn(|layer| {
+        let mut clip = DisplayClip {
+            visible: true,
+            ..Default::default()
+        };
+        clip.set_color(appearance, layer as i32);
+        if !clip.visible {
+            return None;
+        }
+        let Some(Value::Native("ColorTransform", values)) = clip.tint else {
+            return Some(ColorTransform::default());
+        };
+        let component = |i: usize, default: f64| match values.get(i) {
+            Some(Value::Number(n)) => *n,
+            _ => default,
+        };
+        let mult = |i| swf::Fixed8::from_f32(component(i, 1.) as f32);
+        let add = |i| component(i, 0.) as i16;
+        Some(ColorTransform {
+            r_multiply: mult(0),
+            g_multiply: mult(1),
+            b_multiply: mult(2),
+            a_multiply: mult(3),
+            r_add: add(4),
+            g_add: add(5),
+            b_add: add(6),
+            a_add: add(7),
+        })
+    })
+}
+
 struct Library<'a> {
     blink: bool,
     eyes: HashSet<u16>,
-    colors: HashMap<u16, ColorTransform>,
+    layers: HashMap<u16, usize>,
+    tints: [Option<ColorTransform>; 5],
+    magic: bool,
     tags: HashMap<u16, &'a [Tag<'a>]>,
     shapes: HashMap<u16, &'a swf::Shape>,
     compiled: HashMap<u16, Vec<shapes::Layer>>,
@@ -164,7 +199,7 @@ impl<'a> Library<'a> {
         Ok(())
     }
 
-    // @as3 partial fe.Obj.setColor fe.unit.UnitPlayer.otherVisual | Default layers and PipBuck attachment. No dynamic hair or magic.
+    // @as3 partial fe.unit.UnitPlayer.otherVisual | Colored layers and PipBuck attachment. Equipment pending.
     fn scene(
         &mut self,
         dst: &mut Pixmap,
@@ -176,7 +211,8 @@ impl<'a> Library<'a> {
         let mut mask: Option<(u16, tiny_skia::Mask)> = None;
         for (&z, mut child) in scene.iter().map(|(z, p)| (z, *p)) {
             match child.name {
-                b"h1" | b"magic" | b"lwing" | b"rwing" => continue,
+                b"lwing" | b"rwing" => continue,
+                b"magic" if !self.magic => continue,
                 b"pip1" if left => continue,
                 b"pip2" if !left => continue,
                 b"pip1" | b"pip2" => {
@@ -187,11 +223,17 @@ impl<'a> Library<'a> {
                 }
                 _ => (),
             }
-            if child.name == b"h0" {
-                child.tint = palette(8734217);
-            }
-            if let Some(color) = self.colors.get(&child.id) {
-                child.tint = *color;
+            let layer = match child.name {
+                b"h0" => Some(1),
+                b"h1" => Some(2),
+                b"magic" => Some(4),
+                _ => self.layers.get(&child.id).copied(),
+            };
+            if let Some(index) = layer {
+                let Some(tint) = self.tints[index] else {
+                    continue;
+                };
+                child.tint = tint;
             }
             child.matrix = parent.matrix * child.matrix;
             child.tint = parent.tint * child.tint;
@@ -224,19 +266,45 @@ impl<'a> Library<'a> {
 }
 
 pub struct Player {
+    pub visual: remains_data::classes::visualPlayer,
     clips: HashMap<Clip, Vec<[Vec<u8>; 2]>>,
     closed: Vec<[Vec<u8>; 2]>,
 }
 impl Player {
-    // @as3 partial visualPlayer.visualPlayer fe.unit.UnitPlayer.UnitPlayer | Base visual only, loaded from the local SWF.
+    // @as3 partial fe.unit.UnitPlayer.UnitPlayer | Base visual only, loaded from the local SWF.
     pub fn load(root: &Path) -> Result<Self> {
+        let rgb = |color| {
+            let t = palette(color);
+            Value::Native(
+                "ColorTransform",
+                [t.r_multiply, t.g_multiply, t.b_multiply]
+                    .map(|v| Value::Number(v.to_f32().into()))
+                    .to_vec(),
+            )
+        };
+        let appearance = AppearStatics {
+            trFur: rgb(10724259),
+            trHair: rgb(8734217),
+            trEye: rgb(1504067),
+            ..Default::default()
+        };
+        Self::load_with_appearance(root, &appearance, false)
+    }
+
+    pub fn load_with_appearance(
+        root: &Path,
+        appearance: &AppearStatics,
+        magic: bool,
+    ) -> Result<Self> {
         let file = std::fs::File::open(root.join("pfe.swf"))?;
         let buffer = swf::decompress_swf(file)?;
         let movie = swf::parse_swf(&buffer)?;
         let mut lib = Library {
             blink: false,
             eyes: HashSet::new(),
-            colors: HashMap::new(),
+            layers: HashMap::new(),
+            tints: layer_tints(appearance),
+            magic,
             tags: HashMap::new(),
             shapes: HashMap::new(),
             compiled: HashMap::new(),
@@ -262,13 +330,13 @@ impl Player {
                                 "ear0" | "fleg10" | "fleg20" | "fleg30" | "fleg3a0" | "horn"
                                 | "korpus0" | "morda0" | "neck0" | "sleg10" | "sleg20"
                                 | "sleg2a0" => {
-                                    lib.colors.insert(n.id, palette(10724259));
+                                    lib.layers.insert(n.id, 0);
                                 }
                                 "eye" => {
                                     lib.eyes.insert(n.id);
                                 }
                                 "zrak" => {
-                                    lib.colors.insert(n.id, palette(1504067));
+                                    lib.layers.insert(n.id, 3);
                                 }
                                 _ => (),
                             }
@@ -279,6 +347,9 @@ impl Player {
             }
         }
         let root = lib.frames(symbol.ok_or("Missing visualPlayer")?, 1)?;
+        let visual = remains_data::classes::visualPlayer::new(|name| {
+            root.first()?.1.values().find(|p| p.name == name)?.id.into()
+        });
         let osn = root
             .first()
             .and_then(|(_, s)| s.values().find(|p| p.name == b"osn"))
@@ -313,7 +384,11 @@ impl Player {
             }
             clips.insert(clip, images);
         }
-        Ok(Self { clips, closed })
+        Ok(Self {
+            visual,
+            clips,
+            closed,
+        })
     }
 
     pub fn pixels(&self, clip: Clip, index: usize, left: bool, blink: bool) -> &[u8] {

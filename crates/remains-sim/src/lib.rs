@@ -672,6 +672,7 @@ impl Body {
         self.pos = next;
     }
 
+    // @as3 partial fe.unit.Unit.checkShelf | One-way object tops in AIR order, including moving supports.
     fn move_y(&mut self, grid: &Grid, dy: f64) {
         let next = Point {
             y: self.pos.y + dy,
@@ -730,7 +731,6 @@ impl Body {
             y = top;
             support = Support::Slope;
         }
-        // @as3 partial fe.unit.Unit.checkShelf | One-way object tops in AIR order, including moving supports.
         if dy > 0. && support == Support::Air && !self.pass_shelf {
             let half = self.stats.width / 2.;
             if let Some((index, shelf)) = grid.2.iter().enumerate().find(|(_, s)| {

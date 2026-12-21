@@ -5,3 +5,4 @@ edition.workspace = true
 
 [dependencies]
 remains-data = { path = "../remains-data" }
+remains-logic = { path = "../remains-logic" }

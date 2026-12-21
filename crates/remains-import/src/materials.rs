@@ -6,91 +6,7 @@ use quick_xml::{
 use remains_data::{PlayerStats, Tile};
 use std::collections::HashMap;
 
-struct Form {
-    id: String,
-    mirror: Option<String>,
-    layer: u8,
-    vid: u8,
-    back: Option<char>,
-    rear: bool,
-    properties: Tile,
-}
-
-impl Form {
-    fn read(node: &BytesStart<'_>) -> Result<Self> {
-        let mut a = HashMap::new();
-        for attr in node.attributes() {
-            let attr = attr?;
-            a.insert(
-                std::str::from_utf8(attr.key.into_inner())?.to_owned(),
-                attr.unescape_value()?.into_owned(),
-            );
-        }
-        let get = |key: &str| a.get(key).map(String::as_str).unwrap_or("0");
-        Ok(Self {
-            id: a.get("id").ok_or("mat без id")?.clone(),
-            mirror: a.get("m").cloned(),
-            layer: get("ed").parse()?,
-            vid: get("vid").parse()?,
-            back: a.get("back").and_then(|s| s.chars().next()),
-            rear: a.contains_key("rear"),
-            properties: Tile {
-                material: get("mat").parse()?,
-                hp: get("hp").parse()?,
-                threshold: get("thre").parse()?,
-                indestructible: get("indestruct").parse::<i32>()? > 0,
-                lurk: get("lurk").parse()?,
-                phis: get("phis").parse()?,
-                stair: get("stair").parse()?,
-                shelf: a.contains_key("shelf"),
-                slope: get("diagon").parse()?,
-                ..Default::default()
-            },
-        })
-    }
-
-    // Tile.inForm only overrides numeric properties with nonzero values.
-    // @as3 partial fe.loc.Tile.inForm | Geometry, water and texture layers.
-    fn apply(&self, t: &mut Tile, fallback: &mut Option<char>) {
-        if self.vid > 0 {
-            let slot = usize::from(t.sprites[0] != 0);
-            t.sprites[slot] = self.vid;
-            t.rear[1 + slot] |= self.rear;
-        } else if self.layer == 2 {
-            t.back = self.id.chars().next();
-        } else {
-            t.front = self.id.chars().next();
-            t.rear[0] |= self.rear;
-        }
-        if self.layer != 2 && self.back.is_some() {
-            *fallback = self.back;
-        }
-        let p = self.properties;
-        if p.material != 0 {
-            t.material = p.material;
-        }
-        if p.hp != 0 {
-            t.hp = p.hp;
-        }
-        if p.threshold != 0 {
-            t.threshold = p.threshold;
-        }
-        if p.lurk != 0 {
-            t.lurk = p.lurk;
-        }
-        if p.phis != 0 {
-            t.phis = p.phis;
-        }
-        if p.stair != 0 {
-            t.stair = p.stair;
-        }
-        if p.slope != 0 {
-            t.slope = p.slope;
-        }
-        t.indestructible |= p.indestructible;
-        t.shelf |= p.shelf;
-    }
-}
+use remains_data::classes::{Form, Tile as RoomTile};
 
 #[derive(Default)]
 pub struct Materials {
@@ -154,7 +70,7 @@ impl Materials {
         result.player_stats = player_stats(xml)?;
         Ok(result)
     }
-    // @as3 partial fe.loc.Form.setForms fe.loc.Form.Form | Base and modifier definitions. No destruction parameters.
+    // @as3 ported fe.loc.Form.setForms | Index full material definitions by layer and id.
     fn from_xml(xml: &str) -> Result<Self> {
         let mut result = Self::default();
         let mut reader = Reader::from_str(xml);
@@ -185,20 +101,22 @@ impl Materials {
                 Event::Start(node) | Event::Empty(node)
                     if depth == 1 && node.name().as_ref() == b"mat" =>
                 {
-                    let f = Form::read(node)?;
-                    material = if f.layer == 1 || f.layer == 2 || f.layer == 4 {
-                        f.id.chars().next().map(|id| (f.layer == 2, id))
+                    let f = Form::new(Some(&super::attributes(node)?));
+                    let key =
+                        f.id.clone()
+                            .filter(|s| !s.is_empty())
+                            .ok_or("Missing mat.id")?;
+                    material = if f.tip == 1 || f.tip == 2 || f.tip == 4 {
+                        key.chars().next().map(|id| (f.tip == 2, id))
                     } else {
                         None
                     };
-                    let map = if f.layer == 1 {
+                    let map = if f.tip == 1 {
                         &mut result.bases
                     } else {
                         &mut result.overlays
                     };
-                    if map.insert(f.id.clone(), f).is_some() {
-                        return Err("Повторный id mat в одном слое".into());
-                    }
+                    map.insert(key, f);
                 }
                 Event::Start(node) | Event::Empty(node)
                     if depth == 2 && node.name().as_ref() == b"main" =>
@@ -275,8 +193,28 @@ impl Materials {
 
     // @as3 partial fe.loc.Tile.dec | Tile codes and mirror variants.
     pub fn decode(&self, code: &str, mirror: bool) -> Result<Tile> {
-        let mut t = Tile::default();
-        let mut fallback = None;
+        let t = self.decode_cell(code, mirror, 0, 0)?;
+        Ok(Tile {
+            front: t.front.and_then(|s| s.chars().next()),
+            back: t.back.and_then(|s| s.chars().next()),
+            sprites: [t.vid.try_into()?, t.vid2.try_into()?],
+            rear: [t.fRear, t.vRear, t.v2Rear],
+            material: t.mat.try_into()?,
+            hp: t.hp.try_into()?,
+            threshold: t.thre.try_into()?,
+            indestructible: t.indestruct,
+            lurk: t.lurk.try_into()?,
+            phis: t.phis.try_into()?,
+            shelf: t.shelf,
+            slope: t.diagon.try_into()?,
+            stair: t.stair.try_into()?,
+            water: t.water != 0,
+            quarter: t.zForm.try_into()?,
+        })
+    }
+
+    pub fn decode_cell(&self, code: &str, mirror: bool, x: i32, y: i32) -> Result<RoomTile> {
+        let mut t = RoomTile::new(x, y);
         let mut symbols = code.chars();
         let mut buf = [0; 4];
         if let Some(c) = symbols.next()
@@ -287,31 +225,31 @@ impl Materials {
                 .bases
                 .get(&*c.encode_utf8(&mut buf))
                 .ok_or_else(|| format!("Неизвестная основа {c}"))?;
-            base.apply(&mut t, &mut fallback);
+            t.apply_form(Some(base));
         }
         for c in symbols {
             match c {
-                '*' => t.water = true,
-                ',' => t.quarter = 1,
-                ';' => t.quarter = 2,
-                ':' => t.quarter = 3,
+                '*' => t.water = 1,
+                ',' => t.set_quarter(1),
+                ';' => t.set_quarter(2),
+                ':' => t.set_quarter(3),
                 _ => {
                     let mut f = self
                         .overlays
                         .get(&*c.encode_utf8(&mut buf))
                         .ok_or_else(|| format!("Неизвестный слой {c}"))?;
-                    if mirror && let Some(id) = &f.mirror {
+                    if mirror && let Some(id) = &f.idMirror {
                         f = self
                             .overlays
                             .get(id)
                             .ok_or_else(|| format!("Нет отражения {id}"))?;
                     }
-                    f.apply(&mut t, &mut fallback);
+                    t.apply_form(Some(f));
                 }
             }
         }
-        if t.quarter == 0 {
-            t.back = fallback.or(t.back);
+        if t.zForm == 0 && t.zad.as_ref().is_some_and(|s| !s.is_empty()) {
+            t.back = t.zad.clone();
         }
         Ok(t)
     }

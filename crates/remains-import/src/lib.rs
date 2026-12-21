@@ -3,6 +3,8 @@ use quick_xml::{Reader, events::Event};
 use std::{error::Error, fs, io::Read, path::Path};
 
 mod abc;
+mod campaign;
+pub use campaign::CampaignData;
 mod materials;
 mod objects;
 pub mod player;
@@ -12,6 +14,18 @@ pub use remains_data::{Coord, Grid, HEIGHT, Land, Room, WIDTH};
 pub use textures::Textures;
 pub const ROOM: &str = "room_1_0";
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
+
+/// Bind the two embedded data banks to an isolated logic session.
+pub fn bind_game_data(runtime: &remains_logic::Runtime, swf: &[u8]) -> Result<()> {
+    for (name, xml) in [
+        ("fe.AllData.d", abc::all_data(swf)?),
+        ("fe.GameData.d", abc::game_data(swf)?),
+    ] {
+        let data = runtime.xml(xml).map_err(|e| format!("{name}: {e:?}"))?;
+        runtime.bind_resource(name, data);
+    }
+    Ok(())
+}
 
 pub fn load(root: &Path) -> Result<Grid> {
     Ok(load_begin(root, &[ROOM])?.remove(0))
@@ -99,8 +113,22 @@ pub fn load_land(root: &Path) -> Result<(Land, Materials)> {
     Ok((land, materials))
 }
 
+fn attributes(
+    node: &quick_xml::events::BytesStart<'_>,
+) -> Result<remains_data::classes::Attributes> {
+    let mut attrs = remains_data::classes::Attributes::new();
+    for attr in node.attributes() {
+        let attr = attr?;
+        attrs.insert(
+            std::str::from_utf8(attr.key.into_inner())?.to_owned(),
+            attr.unescape_value()?.into_owned(),
+        );
+    }
+    Ok(attrs)
+}
+
 /// Visit room templates in XML order. Returning false stops after the current room.
-// @as3 partial fe.loc.Room.Room fe.loc.Location.buildLoc | Room coordinates, tiles, backdrops, water and decoration placement.
+// @as3 partial fe.loc.Location.buildLoc | Room coordinates, tiles, backdrops, water and decoration placement.
 pub fn visit_rooms(
     xml: &str,
     materials: &Materials,
@@ -116,6 +144,7 @@ fn placed_rooms(
     mirror: bool,
     mut visit: impl FnMut(&str, Option<Coord>, Grid) -> bool,
 ) -> Result<()> {
+    let mut template = remains_data::classes::Node::default();
     let mut coord = None;
     let mut reader = Reader::from_str(xml);
     let mut name = None;
@@ -131,11 +160,13 @@ fn placed_rooms(
                     }
                     _ => None,
                 };
+                template.attrs = attributes(&e)?;
                 name = Some(
-                    e.try_get_attribute("name")?
-                        .ok_or("Нет room.name")?
-                        .unescape_value()?
-                        .into_owned(),
+                    template
+                        .attrs
+                        .get("name")
+                        .ok_or("Missing room.name")?
+                        .clone(),
                 );
                 row = 0;
                 water = HEIGHT;
@@ -143,6 +174,7 @@ fn placed_rooms(
             Event::Start(e) | Event::Empty(e)
                 if name.is_some() && e.name().as_ref() == b"options" =>
             {
+                template.options = attributes(&e)?;
                 if let Some(a) = e.try_get_attribute("color")? {
                     grid.1.color = a.unescape_value()?.into_owned();
                 }
@@ -204,6 +236,7 @@ fn placed_rooms(
                 for t in grid.0.iter_mut().skip(water.min(HEIGHT) * WIDTH) {
                     t.water = true;
                 }
+                grid.1.template = remains_data::classes::Room::new(std::mem::take(&mut template));
                 grid.1.decorations.sort_by_key(|d| d.layer);
                 if !visit(&room, coord, std::mem::take(&mut grid)) {
                     return Ok(());
@@ -247,6 +280,24 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    #[test]
+    #[ignore = "requires REMAINS_GAME pointing to the base installation"]
+    fn installed_campaign_and_items() {
+        let root = std::path::PathBuf::from(std::env::var_os("REMAINS_GAME").unwrap());
+        let bytes = fs::read(root.join("pfe.swf")).unwrap();
+        let data = CampaignData::from_swf(&bytes).unwrap();
+        let mut game = data.new_game(&Default::default());
+        assert!(game.lands.contains_key("begin"));
+        let index = data.add_quest(&mut game, "toExit", None).unwrap();
+        assert_eq!(game.quests.entries[index].id.as_deref(), Some("toExit"));
+        let runtime = remains_logic::Runtime::default();
+        bind_game_data(&runtime, &bytes).unwrap();
+        let item = runtime.instance("Item");
+        runtime.set(item.clone(), "id", "bat".into()).unwrap();
+        runtime.call(item.clone(), "itemTip", vec![]).unwrap();
+        assert_eq!(runtime.get(item, "tip").unwrap(), "weapon".into());
     }
 
     #[test]

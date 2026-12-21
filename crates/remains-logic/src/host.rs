@@ -1,0 +1,332 @@
+use super::*;
+
+pub(super) fn constant(class: &str, key: &str) -> Option<V> {
+    Some(match (class, key) {
+        ("Math", "PI") => N(std::f64::consts::PI),
+        ("BitmapDataChannel", "GREEN") => N(2.),
+        ("BitmapDataChannel", "ALPHA") => N(8.),
+        ("Keyboard", k) => N(match k {
+            "CAPS_LOCK" => 20,
+            "CONTROL" => 17,
+            "DELETE" => 46,
+            "END" => 35,
+            "ESCAPE" => 27,
+            "HOME" => 36,
+            "INSERT" => 45,
+            "TAB" => 9,
+            _ if k.len() == 1 => k.as_bytes()[0] as i32,
+            _ => return None,
+        } as f64),
+        ("Event" | "MouseEvent" | "IOErrorEvent" | "ColorPickerEvent" | "SliderEvent", k) => {
+            s(match k {
+                "CHANGE" => "change",
+                "COMPLETE" => "complete",
+                "OPEN" => "open",
+                "SELECT" => "select",
+                "IO_ERROR" => "ioError",
+                "CLICK" => "click",
+                "MOUSE_OUT" => "mouseOut",
+                "MOUSE_OVER" => "mouseOver",
+                "RIGHT_CLICK" => "rightClick",
+                "THUMB_DRAG" => "thumbDrag",
+                _ => return None,
+            })
+        }
+        _ => return None,
+    })
+}
+
+impl Runtime {
+    pub(super) fn global(&self, name: &str, args: Vec<V>) -> Result<V> {
+        match name{
+            "getTimer"=>Ok(N(self.elapsed_ms.get())),
+            "defaultLanguages"=>self.xml("<all><lang id='ru' file='text_ru.xml'>Русский</lang><lang id='en' file='text_en.xml'>English</lang></all>"),
+            "trace"=>Ok(U),
+            _=>(self.host)(self,U,name,&args)
+        }
+    }
+
+    pub(super) fn native(&self, name: &str, args: Vec<V>) -> V {
+        let obj = self.instance(name);
+        let keys: &[&str] = match name {
+            "Point" => &["x", "y"],
+            "Matrix" => &["a", "b", "c", "d", "tx", "ty"],
+            "Rectangle" => &["x", "y", "width", "height"],
+            "ColorTransform" => &[
+                "redMultiplier",
+                "greenMultiplier",
+                "blueMultiplier",
+                "alphaMultiplier",
+                "redOffset",
+                "greenOffset",
+                "blueOffset",
+                "alphaOffset",
+            ],
+            "SoundTransform" => &["volume", "pan"],
+            "BitmapData" => &["width", "height", "transparent", "fillColor"],
+            "URLRequest" => &["url"],
+            "ColorMatrixFilter" => &["matrix"],
+            "BlurFilter" => &["blurX", "blurY", "quality"],
+            _ => &[],
+        };
+        for (i, key) in keys.iter().enumerate() {
+            let default = if key.ends_with("Multiplier") || matches!(*key, "a" | "d" | "volume") {
+                1.
+            } else {
+                0.
+            };
+            let _ = self.set(obj.clone(), key, args.get(i).cloned().unwrap_or(N(default)));
+        }
+        let _ = self.set(obj.clone(), "$args", self.array(args));
+        obj
+    }
+
+    pub(super) fn create(&self, name: &str, args: Vec<V>) -> Result<V> {
+        match name {
+            "Array" => {
+                if let [N(n)] = args.as_slice() {
+                    let a = self.array(vec![]);
+                    self.set(a.clone(), "length", N(*n))?;
+                    Ok(a)
+                } else {
+                    Ok(self.array(args))
+                }
+            }
+            "Object" => Ok(self.object(&[])),
+            "BitmapData" => self.bitmap(
+                self.num(args[0].clone()) as usize,
+                self.num(args[1].clone()) as usize,
+                args.get(3)
+                    .map_or(0xffffffff, |v| self.num(v.clone()) as i64 as u32),
+            ),
+            "Date" => {
+                let ms = args
+                    .first()
+                    .map_or(self.unix_ms.get(), |v| self.num(v.clone()));
+                let dt = (ms / 60000.).floor() as i64;
+                let days = dt.div_euclid(1440) + 719468;
+                let era = days.div_euclid(146097);
+                let d = days.rem_euclid(146097);
+                let y = (d - d / 1460 + d / 36524 - d / 146096) / 365;
+                let day = d - 365 * y - y / 4 + y / 100;
+                let m = (5 * day + 2) / 153;
+                let date = day - (153 * m + 2) / 5 + 1;
+                let obj = self.instance("Date");
+                for (key, n) in [
+                    ("fullYear", y + era * 400 + i64::from(m >= 10)),
+                    ("month", (m + 2) % 12),
+                    ("date", date),
+                    ("hours", dt.div_euclid(60).rem_euclid(24)),
+                    ("minutes", dt.rem_euclid(60)),
+                ] {
+                    self.set(obj.clone(), key, N(n as f64))?;
+                }
+                self.set(obj.clone(), "time", N(ms))?;
+                Ok(obj)
+            }
+            "Point" | "Rectangle" | "Matrix" | "ColorTransform" | "ColorMatrixFilter"
+            | "BlurFilter" | "SoundTransform" | "URLRequest" | "StyleSheet" | "MovieClip"
+            | "MouseCursorData" => Ok(self.native(name, args)),
+            _ => (self.host)(self, self.class(name), "new", &args),
+        }
+    }
+
+    pub(super) fn builtin(&self, obj: V, name: &str, args: &[V]) -> Result<V> {
+        let at = |i: usize| args.get(i).cloned().unwrap_or(U);
+        let n = |i| self.num(at(i));
+        let class = self.class_name(obj.clone());
+        if class == "Math" {
+            return Ok(N(match name {
+                "random" => self.random(),
+                "abs" => n(0).abs(),
+                "atan2" => n(0).atan2(n(1)),
+                "sin" => n(0).sin(),
+                "cos" => n(0).cos(),
+                "ceil" => n(0).ceil(),
+                "floor" => n(0).floor(),
+                "round" => (n(0) + 0.5).floor(),
+                "sqrt" => n(0).sqrt(),
+                "min" => args.iter().fold(f64::INFINITY, |a, v| {
+                    let b = self.num(v.clone());
+                    if a.is_nan() || b.is_nan() {
+                        f64::NAN
+                    } else {
+                        a.min(b)
+                    }
+                }),
+                _ => return Err(Flow::Unbound(format!("Math.{name}"))),
+            }));
+        }
+        if matches!(obj, Null | U) {
+            return Err(Flow::Error(format!("missing receiver for {name}")));
+        }
+        if name == "toString" {
+            return Ok(S(self.text(obj)));
+        }
+        if name == "attribute" {
+            return self.get(obj, &format!("@{}", self.text(at(0))));
+        }
+        if name == "length" {
+            return Ok(N(if class == "XML" {
+                1.
+            } else if let Id(i) = obj {
+                self.rows.borrow()[i].length as f64
+            } else {
+                self.text(obj).encode_utf16().count() as f64
+            }));
+        }
+        if let S(ref text) = obj {
+            let key = self.text(at(0));
+            let size = text.chars().count();
+            let pos = |x: usize| n(x).max(0.) as usize;
+            return Ok(match name {
+                "replace" => S(if key == "\r\n" || key == "@lp" {
+                    text.replace(&key, &self.text(at(1)))
+                } else {
+                    text.replacen(&key, &self.text(at(1)), 1)
+                }),
+                "charAt" => S(text
+                    .chars()
+                    .nth(pos(0))
+                    .map_or_else(String::new, |v| v.to_string())),
+                "split" => self.array(if key.is_empty() {
+                    text.chars().map(|ch| S(ch.to_string())).collect()
+                } else {
+                    text.split(&key).map(s).collect()
+                }),
+                "indexOf" | "search" | "lastIndexOf" => {
+                    let index = if name == "lastIndexOf" {
+                        text.rfind(&key)
+                    } else {
+                        text.find(&key)
+                    };
+                    N(index.map_or(-1., |i| text[..i].encode_utf16().count() as f64))
+                }
+                "substr" | "substring" => {
+                    let mut start = pos(0).min(size);
+                    let mut end = if args.len() < 2 {
+                        size
+                    } else {
+                        pos(1).min(size)
+                    };
+                    if name == "substr" {
+                        if n(0) < 0. {
+                            start = size.saturating_sub((-n(0)) as usize);
+                        }
+                        end += start;
+                    } else if end < start {
+                        std::mem::swap(&mut start, &mut end);
+                    }
+                    S(text.chars().skip(start).take(end - start).collect())
+                }
+                _ => return (self.host)(self, obj, name, args),
+            });
+        }
+        if let Id(i) = obj {
+            match name {
+                "getChildAt" | "getChildByName" | "addChild" | "removeChild" | "contains" => {
+                    return self.child_op(i, name, at(0));
+                }
+                "stopPropagation" => {
+                    self.set(obj, "$stopped", B(true))?;
+                    return Ok(U);
+                }
+                "lock" | "unlock" => {
+                    self.set(obj, "locked", B(name == "lock"))?;
+                    return Ok(U);
+                }
+                "setPixel" | "setPixel32" => {
+                    self.write_pixel(
+                        i,
+                        n(0) as i32,
+                        n(1) as i32,
+                        n(2) as i64 as u32,
+                        name == "setPixel32",
+                    );
+                    return Ok(U);
+                }
+                "updVisi" if class == "Tile" => {
+                    let current = self.num(self.get(obj.clone(), "visi")?);
+                    let target = self.num(self.get(obj.clone(), "t_visi")?);
+                    return self.set(obj, "visi", N((current + 0.1).min(target)));
+                }
+                "setStyle" => {
+                    let copy = self.object(&[]);
+                    if let Id(source) = at(1) {
+                        let props = self.rows.borrow()[source].props.clone();
+                        for (key, val) in props {
+                            self.set(copy.clone(), &key, val)?;
+                        }
+                    }
+                    self.set(obj, &self.text(at(0)), copy)?;
+                    return Ok(U);
+                }
+                "getTime" => return self.get(obj, "time"),
+                "hasOwnProperty" => {
+                    return Ok(B(self.rows.borrow()[i]
+                        .props
+                        .contains_key(&self.text(at(0)))));
+                }
+                "push" => {
+                    let mut rows = self.rows.borrow_mut();
+                    let row = &mut rows[i];
+                    for a in args {
+                        row.put(&row.length.to_string(), a.clone());
+                    }
+                    return Ok(N(row.length as f64));
+                }
+                "concat" => {
+                    let mut values = self.items(obj, true)?;
+                    for v in args {
+                        if self.class_name(v.clone()) == "Array" {
+                            values.extend(self.items(v.clone(), true)?);
+                        } else {
+                            values.push(v.clone());
+                        }
+                    }
+                    return Ok(self.array(values));
+                }
+                "filter" => {
+                    let MethodRef(receiver, method) = at(0) else {
+                        return Err(Flow::Error("invalid filter".into()));
+                    };
+                    let mut kept = Vec::new();
+                    for (idx, item) in self.items(obj.clone(), true)?.into_iter().enumerate() {
+                        if self.truth(self.call(
+                            Id(receiver),
+                            &method,
+                            vec![item.clone(), N(idx as f64), obj.clone()],
+                        )?) {
+                            kept.push(item);
+                        }
+                    }
+                    return Ok(self.array(kept));
+                }
+                "gotoAndPlay" | "gotoAndStop" => {
+                    self.set(obj.clone(), "currentFrame", at(0))?;
+                    self.set(obj, "playing", B(name == "gotoAndPlay"))?;
+                    return Ok(U);
+                }
+                "addEventListener" | "removeEventListener" | "hasEventListener" => {
+                    let key = format!("$event:{}", self.text(at(0)));
+                    let entries = self.get(obj.clone(), &key)?;
+                    let mut v = self.items(entries, true)?;
+                    if name == "hasEventListener" {
+                        return Ok(B(!v.is_empty()));
+                    }
+                    if name == "addEventListener" {
+                        if !v.contains(&at(1)) {
+                            v.push(at(1));
+                        }
+                    } else {
+                        v.retain(|e| *e != at(1));
+                    }
+                    self.set(obj, &key, self.array(v))?;
+                    return Ok(U);
+                }
+                _ => {}
+            }
+        }
+        (self.host)(self, obj, name, args)
+    }
+}

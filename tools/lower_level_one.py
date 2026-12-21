@@ -1,0 +1,461 @@
+"""Lower level-one FFDec methods to Rust control flow. No bytecode or source interpreter."""
+from pathlib import Path
+import ast
+import subprocess
+import json
+import re
+from collections import Counter
+from porting_map import ROOT, SCRIPTS, inventory, graph, tiers
+from level_one import BLOCKS
+
+OUT = ROOT / "crates/remains-logic/src/generated"
+LEX = re.compile(r'''\s+|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|[\w$]+|[+*/!<>=-]=|\+\+|--|&&|\|\||.''')
+OPS = {a: i for i, group in enumerate(["= += -= *= /=", "?", "||", "&&", "== !=", "< > >= <= is as", "+ -", "* / %"]) for a in group.split()}
+quote = lambda s: json.dumps(s, ensure_ascii=False)
+ident = re.compile(r'^[A-Za-z_$][\w$]*$')
+EXTERNAL = Counter()
+
+
+class Parser:
+    def __init__(self, source):
+        source = source.replace("Vector.<BitmapData>", "Array").replace("§default§", "default")
+        source = source.replace(r'/\r\n/g', r'"\r\n"').replace('/@lp/g', '"@lp"')
+        source = re.sub(r'<all>.*?</all>', 'defaultLanguages()', source, flags=re.S)
+        self.tokens = [s for s in LEX.findall(source) if not s.isspace()] + ["EOF"]
+        self.pos = 0
+        self.types = {}
+        self.args = []
+        self.static = 'static ' in source.split('\n')[0]
+        while self.take() != "function":
+            pass
+        self.name = self.take()
+        self.need("(")
+        while not self.eat(")"):
+            name = self.declare()
+            self.args.append((name, self.expr() if self.eat("=") else ("id", "undefined")))
+            if self.peek() != ")":
+                self.need(",")
+        self.result = self.take() if self.eat(":") else "*"
+        self.tree = self.block()
+        self.need("EOF")
+
+    def peek(self):
+        return self.tokens[self.pos]
+
+    def take(self):
+        self.pos += 1
+        return self.tokens[self.pos-1]
+
+    def eat(self, key):
+        if self.peek() == key:
+            self.pos += 1
+            return True
+        return False
+
+    def need(self, key):
+        if not self.eat(key):
+            raise ValueError(f"expected {key} at {self.tokens[self.pos-5:self.pos+6]}")
+
+    def declare(self):
+        name = self.take()
+        self.types[name] = self.take() if self.eat(":") else "*"
+        return name
+
+    def seq(self, end):
+        items = []
+        if not self.eat(end):
+            items.append(self.expr())
+            while self.eat(","):
+                items.append(self.expr())
+            self.need(end)
+        return items
+
+    def expr(self, prec=0):
+        tok = self.take()
+        if tok == "(":
+            node = self.expr()
+            self.need(")")
+        elif tok == "[":
+            node = ("array", self.seq("]"))
+        elif tok == "{":
+            pairs = []
+            while not self.eat("}"):
+                key = self.take().strip('"')
+                self.need(":")
+                pairs.append((key, self.expr()))
+                if self.peek() != "}":
+                    self.need(",")
+            node = ("object", pairs)
+        elif tok in ("-", "!", "++", "--", "+"):
+            node = ("prefix", tok, self.expr(8))
+        elif tok == "new":
+            base = ("id", self.take())
+            while self.eat("."):
+                base = ("prop", base, self.take())
+            self.need("(")
+            node = ("new", base, self.seq(")"))
+        elif tok == "@":
+            node = ("prop", ("id","$node"), "@"+self.take())
+        elif tok[0] in '"\'':
+            node = ("s", ast.literal_eval(tok))
+        elif tok[0].isdigit():
+            node = ("n", tok)
+        elif ident.match(tok):
+            node = ("id", tok)
+        else:
+            raise ValueError(self.tokens[self.pos-4:self.pos+5])
+        while True:
+            if self.eat("."):
+                if self.eat("("):
+                    node = ("filter", node, self.expr())
+                    self.need(")")
+                elif self.eat("["):
+                    node = ("index",node,self.expr())
+                    self.need("]")
+                else:
+                    node = ("prop", node, ("@" if self.eat("@") else "")+self.take())
+            elif self.eat("["):
+                node = ("index", node, self.expr())
+                self.need("]")
+            elif self.eat("("):
+                node = ("call", node, self.seq(")"))
+            elif self.peek() in ("++", "--"):
+                node = ("postfix", self.take(), node)
+            elif OPS.get(self.peek(), -1) >= prec:
+                op = self.take()
+                if op == "?":
+                    yes = self.expr()
+                    self.need(":")
+                    node = ("if", node, yes, self.expr(1))
+                else:
+                    p = OPS[op]
+                    node = ("binary", op, node, self.expr(p+1 if p else 0))
+            else:
+                return node
+
+    def parens(self):
+        self.need("(")
+        e = self.expr()
+        self.need(")")
+        return e
+
+    def block(self):
+        self.need("{")
+        items = []
+        while not self.eat("}"):
+            items.append(self.stmt())
+        return items
+
+    def stmt(self):
+        if self.eat("if"):
+            cond = self.parens()
+            yes = self.block()
+            no = []
+            if self.eat("else"):
+                no = self.block() if self.peek()=="{" else [self.stmt()]
+            return "if",cond,yes,no
+        if self.eat("while"):
+            return "while", self.parens(),self.block()
+        if self.eat("for"):
+            each = self.eat("each")
+            self.need("(")
+            var = self.take()
+            self.need("in")
+            source = self.expr()
+            self.need(")")
+            return "for",each,var,source,self.block()
+        if self.eat("switch"):
+            value = self.parens()
+            self.need("{")
+            cases = []
+            while not self.eat("}"):
+                if self.eat("case"):
+                    key = self.expr()
+                else:
+                    self.need("default")
+                    key = None
+                self.need(":")
+                items=[]
+                while self.peek() not in ("case","default","}"):
+                    items.append(self.stmt())
+                cases.append((key,items))
+            return "switch", value, cases
+        if self.eat("try"):
+            items = self.block()
+            self.need("catch")
+            self.need("(")
+            name = self.declare()
+            self.need(")")
+            return "try",items,name,self.block()
+        if self.eat("var"):
+            name = self.declare()
+            s = ("var",name,self.expr() if self.eat("=") else None)
+        elif self.eat("return"):
+            s = ("return",self.expr() if self.peek()!=";" else ("id","undefined"))
+        elif self.eat("break"):
+            s = ("break",)
+        else:
+            s = ("expr",self.expr())
+        self.need(";")
+        return s
+
+
+def sources():
+    classes, lines = inventory()
+    levels, _ = tiers(graph(classes, lines))
+    blocks = {name:i for i,(_,group,_) in enumerate(BLOCKS,1) for name in group.split()}
+    for owner, names in classes.items():
+        name = owner.split(".")[-1]
+        if blocks.get(name,0) < 5:
+            continue
+        src = SCRIPTS.joinpath(*owner.split(".")).with_suffix(".as").read_text(encoding="utf-8-sig").splitlines()
+        for method in names:
+            key = owner+"."+method
+            if levels[key]!=1 or key=="fe.loc.Location.colorFilter":
+                continue
+            body = src[lines[key]-1:]
+            text = "\n".join(l.strip() for l in body[:body.index("      }")+1] if l.strip())
+            try:
+                parser = Parser(text)
+            except Exception as err:
+                raise ValueError(f"{key}: {err}") from err
+            yield blocks[name], key, name, parser
+
+def symbol(name):
+    return 'local_' + name.strip('_')
+
+
+class Rust:
+    def __init__(self, owner, parser, statics):
+        self.p = parser
+        self.owner = owner
+        self.statics = statics
+        self.indent = 1
+        self.lines = []
+        self.calls = set()
+
+    def line(self, text):
+        self.lines.append("    "*self.indent+text)
+
+    def target(self, node):
+        if node[0]=="id":
+            key = node[1]
+            host = self.statics.get(key)
+            return (f'c.class({quote(host)})' if host else 'me.clone()', quote(key))
+        if node[0]=="prop":
+            return self.expr(node[1]), quote(node[2])
+        if node[0]=="index":
+            return self.expr(node[1]), f'&c.text({self.expr(node[2])})'
+        raise ValueError(node)
+
+    def assign(self,node,op,rhs,post=False):
+        if node[0]=="id" and node[1] in self.p.types:
+            name = symbol(node[1])
+            ty = quote(self.p.types[node[1]])
+            val = rhs if op=='=' else f'c.bin("{op[0]}",old.clone(),{rhs})'
+            before = f'let old={name}.clone();' if op!='=' else ''
+            return f'{{{before}{name}=c.coerce({val},{ty});'+('old}' if post else name+'.clone()}')
+        obj,key = self.target(node)
+        if op=='=':
+            return f'c.set({obj},{key},{rhs})?'
+        return ('{let target='+obj+';let key='+key+'.to_string();let old=c.get(target.clone(),&key)?;'
+                +'c.set(target,&key,c.bin("'+op[0]+'",old.clone(),'+rhs+'))?'
+                +(';old}' if post else '}')).replace('let key=&c.text','let key=c.text')
+
+    def expr(self, node):
+        tag,*a=node
+        x=self.expr
+        if tag=='n':
+            return 'N('+repr(float(a[0]))+')'
+        if tag=='s':
+            return 's('+quote(a[0])+')'
+        if tag=='id':
+            name=a[0]
+            literals={'this':'me.clone()','true':'B(true)','false':'B(false)','null':'Null','undefined':'U','NaN':'N(f64::NAN)','$node':'candidate.clone()'}
+            if name in literals:
+                return literals[name]
+            if name in self.p.types:
+                return symbol(name)+'.clone()'
+            if name[0].isupper() and name not in ("X","Y","X1","X2","Y1","Y2") and '_' not in name:
+                return f'c.class({quote(name)})'
+        if tag in ('id','prop','index'):
+            obj,key=self.target(node)
+            return f'c.get({obj},{key})?'
+        if tag in ('prefix','postfix'):
+            op,item=a
+            if op in ('++','--'):
+                return self.assign(item,op[0]+'=',"N(1.)",tag=='postfix')
+            if op=='!':
+                return f'B(!c.truth({x(item)}))'
+            return 'N('+('-' if op=='-' else '')+'c.num('+x(item)+'))'
+        if tag=='binary':
+            op,left,right=a
+            if OPS[op]==0:
+                return self.assign(left,op,x(right))
+            lhs=x(left)
+            if op in ('as','is'):
+                return f'c.cast({lhs},{quote(right[1])},{str(op=="is").lower()})'
+            if op in ('&&','||'):
+                cond="!" if op=="||" else ""
+                return '{let lhs='+lhs+';if '+cond+'c.truth(lhs.clone()){'+x(right)+'}else{lhs}}'
+            return f'c.bin({quote(op)},{lhs},{x(right)})'
+        if tag=='if':
+            return f'if c.truth({x(a[0])}){{{x(a[1])}}}else{{{x(a[2])}}}'
+        if tag=='filter':
+            return 'c.select('+x(a[0])+',|candidate| Ok(c.truth('+x(a[1])+')))?'
+        if tag=='array':
+            return 'c.array(vec!['+','.join(map(x,a[0]))+'])'
+        if tag=='object':
+            return 'c.object(&['+','.join('('+quote(k)+','+x(v)+')' for k,v in a[0])+'])'
+        if tag in ('call','new'):
+            callee,args=a
+            argv='vec!['+','.join(map(x,args))+']'
+            if tag=='new':
+                name=quote(callee[1]) if callee[0]=='id' and callee[1] not in self.p.types else '&c.class_name('+x(callee)+')'
+                return f'c.create({name},{argv})?'
+            if callee[0]=='id':
+                fn=callee[1]
+                if fn=='super':
+                    return 'U'  # Pt() initializes fields through the generated base layout.
+                if fn in ('int','Number','Boolean'):
+                    return f'c.coerce({x(args[0])},{quote(fn)})'
+                if fn in ('getTimer','trace','getDefinitionByName','defaultLanguages'):
+                    return f'c.global({quote(fn)},{argv})?'
+            obj,key=self.target(callee)
+            self.calls.add(key.strip('"'))
+            return f'c.call({obj},{key},{argv})?'
+        raise ValueError(node)
+
+    def sub(self,code):
+        self.indent+=1
+        self.emit(code)
+        self.indent-=1
+
+    def emit(self,code):
+        x=self.expr
+        line=self.line
+        for tag,*a in code:
+            if tag=='return':
+                line(f'return Err(Flow::Return(c.coerce({x(a[0])},{quote(self.p.result)})));')
+            elif tag=='expr':
+                line('let _ = '+x(a[0])+';')
+            elif tag=='var':
+                if a[1]:
+                    line('let _ = '+self.assign(('id',a[0]),'=',x(a[1]))+';')
+            elif tag=='break':
+                line('break;')
+            elif tag=='if':
+                line('if c.truth('+x(a[0])+'){')
+                self.sub(a[1])
+                if a[2]:
+                    line('}else{')
+                    self.sub(a[2])
+                line('}')
+            elif tag=='while':
+                line('while c.truth('+x(a[0])+'){')
+                line('    c.tick()?;')
+                self.sub(a[1])
+                line('}')
+            elif tag=='for':
+                line(f'for item in c.items({x(a[2])},{str(a[0]).lower()})? {{')
+                line(f'    {symbol(a[1])}=c.coerce(item,{quote(self.p.types[a[1]])});')
+                self.sub(a[3])
+                line('}')
+            elif tag=='try':
+                line('match (|| -> Result<()> {')
+                self.sub(a[0])
+                line('    Ok(())')
+                line('})() {')
+                line('    Ok(())=>{}, Err(Flow::Error(message))=>{')
+                line(f'    {symbol(a[1])}=S(message);')
+                self.sub(a[2])
+                line('    }, Err(other)=>return Err(other),')
+                line('}')
+            elif tag=='switch':
+                line('let choice='+x(a[0])+';')
+                line('let mut matched=false;')
+                line('loop {')
+                for key,stmts in a[1]:
+                    if key is not None:
+                        line('if matched || c.equal(choice.clone(),'+x(key)+'){')
+                        line('    matched=true;')
+                    self.sub(stmts)
+                    if key is not None:
+                        line('}')
+                line('break; }')
+            else:
+                raise ValueError(tag)
+
+    def method(self,key):
+        p=self.p
+        ident=self.owner+'_'+p.name
+        for name in p.types:
+            self.line('let mut '+symbol(name)+'=U;')
+        for idx,(name,default) in enumerate(p.args):
+            arg='args.first()' if idx==0 else f'args.get({idx})'
+            self.line(f'{symbol(name)}=c.coerce({arg}.cloned().unwrap_or({self.expr(default)}),{quote(p.types[name])});')
+        self.emit(p.tree)
+        self.line('Ok(U)')
+        return (f'// @as3 generated {key} | Native control flow with dynamic properties.\n'
+                f'pub(super) fn {ident}(c:&Runtime,me:V,args:&[V])->Result<V>{{\n'
+                +'\n'.join(self.lines)+'\n}\n')
+
+def generate():
+    from class_fields import FIELD, KEYWORDS, GAME_FIELDS, LAND_FIELDS
+    classes, _ = inventory()
+    short = {n.split('.')[-1] for n in classes}
+    base, statics, seed = {}, {}, []
+    for owner in classes:
+        name = owner.split('.')[-1]
+        src = SCRIPTS.joinpath(*owner.split('.')).with_suffix('.as').read_text(encoding="utf-8-sig")
+        match = re.search(r'\bclass\s+'+name+r'\s+extends\s+(\w+)', src)
+        if match:
+            base[name] = match[1]
+        statics[name]={}
+        for static in (False,True):
+            rows=[]
+            for flags, _, key, ty, _ in FIELD.findall(src):
+                if ("static" in flags)!=static:
+                    continue
+                if static:
+                    statics[name][key]=name
+                field=key+'_' if key in KEYWORDS else key
+                if (name=='Game' and key in GAME_FIELDS or name=='Land' and key in LAND_FIELDS
+                        or name=='Rooms' and key.startswith('l_')):
+                    continue
+                rows.append(f'c.init(id,{quote(key)},{quote(ty)},d.{field});')
+            if rows:
+                typ=name+('Statics' if static else '')
+                seed.append(f'("{name}",{str(static).lower()})=>{{let d=classes::{typ}::with_rng(&mut ||c.random());\n'+'\n'.join(rows)+'\n},')
+        for f in re.findall(r'\bstatic function (\w+)',src):
+            statics[name][f]=name
+    modules={}
+    funcs=[]
+    for i,key,name,p in sources():
+        fields={}
+        here=name
+        while here in short:
+            fields={**statics[here],**fields}
+            here=base.get(here)
+        rust=Rust(name,p,fields)
+        modules.setdefault(i,[]).append(rust.method(key))
+        funcs.append(f'("{name}","{p.name}")=>Some((block_{i:02}::{name}_{p.name},{str(p.static).lower()})),')
+        EXTERNAL.update(rust.calls)
+    header='// Generated by tools/lower_level_one.py from the local game. Do not edit by hand.\n'
+    mod=[header,'#![allow(non_snake_case,unused_assignments,unused_variables,unused_mut,unreachable_code,unused_braces,clippy::collapsible_if,clippy::never_loop,clippy::needless_ifs,clippy::redundant_closure_call)]','use super::*;']
+    for i,items in modules.items():
+        name=f'block_{i:02}'
+        mod.append(f'mod {name};')
+        (OUT/(name+'.rs')).write_bytes((header+'use super::*;\n\n'+'\n'.join(items)).encode())
+    mod+=['pub(super) fn parent(name:&str)->Option<&\'static str>{match name{',
+          *[f'"{k}"=>Some("{v}"),' for k,v in base.items()],'_=>None}}',
+          'pub(super) fn lookup(name:&str,method:&str)->Option<(Method,bool)>{match (name,method){',*funcs,'_=>None}}',
+          'pub(super) fn seed(c:&Runtime,id:usize,name:&str,shared:bool){match (name,shared){',*seed,'_=>{}}}']
+    (OUT/'mod.rs').write_bytes(('\n'.join(mod)+'\n').encode())
+    subprocess.run(["rustfmt", "--edition", "2024", str(OUT/"mod.rs")], check=True)
+    print(len(funcs),'Rust methods in',len(modules),'blocks')
+    print('Member calls:', ' '.join(sorted(EXTERNAL)))
+
+
+if __name__=="__main__":
+    generate()

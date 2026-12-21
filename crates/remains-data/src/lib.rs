@@ -1,4 +1,5 @@
 //! Shared, decoded room data. Coordinates are in pixels, Y grows down.
+pub mod classes;
 pub const WIDTH: usize = 48;
 pub const HEIGHT: usize = 25;
 pub const CELL: f64 = 40.;
@@ -23,7 +24,7 @@ pub struct Tile {
 }
 
 impl Tile {
-    // @as3 partial fe.loc.Tile.getMaxY | Height inside the sloped cell. Flat tiles use top.
+    // Compact collision grid. Flat cells use top() directly.
     pub fn slope_y(self, col: usize, row: usize, x: f64) -> Option<f64> {
         let fraction = (x / CELL - col as f64).clamp(0., 1.);
         let top = self.top(row);
@@ -53,6 +54,7 @@ pub struct Shelf {
 
 #[derive(Clone, Debug, Default)]
 pub struct RoomArt {
+    pub template: classes::Room,
     pub boxes: Vec<BoxSpawn>,
     pub wall: String,
     pub color: String,
