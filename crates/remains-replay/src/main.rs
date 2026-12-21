@@ -123,11 +123,13 @@ fn compare(w: &mut World, grid: &Grid, row: &[&str]) -> Result<Option<String>> {
     )))
 }
 
+mod objects;
 fn main() -> Result<()> {
     let mut args = env::args_os().skip(1);
     let root = PathBuf::from(args.next().ok_or("usage: remains-replay GAME AIR_LOG")?);
     let log = fs::read_to_string(args.next().ok_or("expected AIR log")?)?;
     let (land, materials) = remains_import::load_land(&root)?;
+    objects::verify(&log, &land, &materials)?;
     let mut cases = 0;
     let mut failures = 0;
     let mut done = false;

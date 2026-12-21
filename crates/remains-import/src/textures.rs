@@ -230,6 +230,14 @@ impl Textures {
         Ok(())
     }
 
+    pub fn object_atlas(&self, grid: &Grid) -> Vec<u8> {
+        tint(
+            self.scenery
+                .as_ref()
+                .map_or_else(|| vec![0; 1024 * 512 * 4], |s| s.objects(grid)),
+            &grid.1.color,
+        )
+    }
     pub fn water(&self, grid: &Grid) -> Vec<u8> {
         tint(
             self.scenery
@@ -324,9 +332,24 @@ mod tests {
     fn installed_textures() {
         let root = std::path::PathBuf::from(std::env::var_os("REMAINS_GAME").unwrap());
         let (land, mats) = crate::load_land(&root).unwrap();
-        let bank =
+        let mut bank =
             Textures::read(&std::fs::read(root.join("texture.swf")).unwrap(), &mats).unwrap();
         assert_eq!(land.len(), 20);
+        bank.load_scenery(&root, &land).unwrap();
+        let mut missing = std::collections::BTreeSet::new();
+        for room in land.values() {
+            let atlas = bank.object_atlas(&room.grid);
+            for (i, b) in room.grid.1.boxes.iter().enumerate() {
+                let x = i % 8 * 128;
+                let y = i / 8 * 128;
+                if !(y..y + 128)
+                    .any(|row| (x..x + 128).any(|col| atlas[4 * (row * 1024 + col) + 3] > 0))
+                {
+                    missing.insert(b.spec.id.clone());
+                }
+            }
+        }
+        assert!(missing.is_empty(), "{missing:?}");
         assert_eq!(bank.images.len(), mats.textures.len());
         let grid = &land[&(1, 0)].grid;
         let image = bank.compose(grid);

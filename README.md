@@ -14,7 +14,7 @@ Twenty [AIR scenarios](Docs/port.md#запись-движения-air) check 2,9
 
 - [x] **0. Original game research.** Unpack and index the base game, trace the update loop and document the collision rules.
 - [x] **Data import.** Read 67 material definitions from `pfe.swf` and decode all 658 room templates from 29 XML files in both normal and mirrored orientations.
-- [x] **Simulation and client.** Run the simulation at 30 Hz with interpolated rendering. Test movement at different frame rates and provide eight interactive scenarios across four rooms.
+- [x] **Simulation and client.** Run the simulation at 30 Hz with interpolated rendering. Test movement at different frame rates and provide nine interactive scenarios across four rooms.
 - [x] **Room transitions and textures.** Test open exits in all four directions and load foreground and background material textures from `texture.swf`.
 - [x] **Player.** Load nine `visualPlayer` clips for standing and crouching, trotting, running, moving uphill and downhill, crawling, jumping, climbing and swimming.
 - [x] **Scenery and camera.** Load background objects from `texture1.swf`, ladder, stair and water clips, room color presets and three camera modes.
@@ -73,6 +73,7 @@ The client locates the installation from its own executable path. It reads `appl
 | **F8** · Shore | Hold W + D to jump onto the right bank. E alone swims to the surface. |
 | **F9** · Platform | Land on the moving platform above the pool. Jump with Z or drop through with S + W. |
 | **F10** · Flight | Tap Z in midair to toggle flight. From the ground, jump first and release Z. Fly up with E, down with S and sideways with A or D. |
+| **F11** · Floating box | Leave the controls idle. The player lands on a wooden box and sinks with it. F5 shows collision bounds. |
 
 The window title shows the current support, water state, frame rate and simulation tick. Losing focus pauses the simulation.
 
@@ -93,7 +94,7 @@ cargo +stable-x86_64-pc-windows-msvc rustc --release --locked -p remains-client 
 
 ### Test with a local installation
 
-Change the example path to your Steam library. The first command after setting the path runs all tests, including local room and movement checks. The last command opens a window, cycles through F1–F4 and F7–F10 and exits. Exit code 0 means all eight scenarios passed. Omit `--smoke-test` to play interactively without copying the executable.
+Change the example path to your Steam library. The first command after setting the path runs all tests, including local room and movement checks. The last command opens a window, cycles through F1–F4 and F7–F11 and exits. Exit code 0 means all nine scenarios passed. Omit `--smoke-test` to play interactively without copying the executable.
 
 ```powershell
 $env:REMAINS_GAME = 'C:\Program Files (x86)\Steam\steamapps\common\Remains'

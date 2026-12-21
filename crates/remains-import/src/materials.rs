@@ -94,6 +94,7 @@ impl Form {
 
 #[derive(Default)]
 pub struct Materials {
+    pub boxes: HashMap<String, remains_data::BoxSpec>,
     pub player_stats: PlayerStats,
     pub(crate) textures: HashMap<(bool, char), String>,
     scenery: HashMap<String, HashMap<String, String>>,
@@ -163,7 +164,7 @@ impl Materials {
             let event = reader.read_event()?;
             match &event {
                 Event::Start(node) | Event::Empty(node)
-                    if depth == 1 && node.name().as_ref() == b"back" =>
+                    if depth == 1 && matches!(node.name().as_ref(), b"back" | b"obj") =>
                 {
                     let mut attrs = HashMap::new();
                     for a in node.attributes() {
@@ -174,7 +175,11 @@ impl Materials {
                         );
                     }
                     if let Some(id) = attrs.remove("id") {
-                        result.scenery.insert(id, attrs);
+                        if node.name().as_ref() == b"back" {
+                            result.scenery.insert(id, attrs);
+                        } else if let Some(spec) = crate::objects::definition(&id, &attrs)? {
+                            result.boxes.insert(id, spec);
+                        }
                     }
                 }
                 Event::Start(node) | Event::Empty(node)

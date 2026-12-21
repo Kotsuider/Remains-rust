@@ -67,7 +67,7 @@ pub fn scene_data(grid: &remains_import::Grid, label: &str) -> Vec<u32> {
         "AD MOVE SHIFT RUN X DASH W UP/JUMP Z JUMP S DOWN SPACE PAUSE R",
         "LIVE / 30 HZ",
         "PAUSED      ",
-        "F1-F4 F7-F10  F5 MAP F6 ZOOM",
+        "F1-F4 F7-F11  F5 MAP F6 ZOOM",
     ] {
         let start = data.len();
         for byte in text.bytes() {
@@ -77,5 +77,9 @@ pub fn scene_data(grid: &remains_import::Grid, label: &str) -> Vec<u32> {
         }
         data.resize(start + 64 * 6, 0);
     }
+    // Runtime object positions follow the tiles and six rows of glyphs.
+    debug_assert_eq!(data.len(), OBJECT_OFFSET);
+    data.resize(OBJECT_OFFSET + 1 + 32 * 4, 0);
     data
 }
+pub const OBJECT_OFFSET: usize = 1200 + 6 * 384;

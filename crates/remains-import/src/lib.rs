@@ -4,6 +4,7 @@ use std::{error::Error, fs, io::Read, path::Path};
 
 mod abc;
 mod materials;
+mod objects;
 pub mod player;
 mod textures;
 pub use materials::Materials;
@@ -157,6 +158,11 @@ fn placed_rooms(
                 }
                 if let Some(a) = e.try_get_attribute("wlevel")? {
                     water = a.unescape_value()?.parse::<i32>()?.max(0) as usize;
+                }
+            }
+            Event::Empty(e) | Event::Start(e) if name.is_some() && e.name().as_ref() == b"obj" => {
+                if let Some(spawn) = objects::placement(&e, materials, mirror)? {
+                    grid.1.boxes.push(spawn);
                 }
             }
             Event::Empty(e) | Event::Start(e) if name.is_some() && e.name().as_ref() == b"back" => {

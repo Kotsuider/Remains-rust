@@ -77,7 +77,7 @@ struct Scenario {
     start: Point,
 }
 
-const SCENARIOS: [Scenario; 8] = [
+const SCENARIOS: [Scenario; 9] = [
     Scenario {
         name: remains_import::ROOM,
         label: "F1 / TUTORIAL",
@@ -118,6 +118,11 @@ const SCENARIOS: [Scenario; 8] = [
         label: "F10 / FLIGHT / Z",
         start: Point { x: 220., y: 585. },
     },
+    Scenario {
+        name: "room_4_1",
+        label: "F11 / FLOATING BOX",
+        start: Point { x: 640., y: 370. },
+    },
 ];
 
 // A diagnostic platform above the pool, independent of room art.
@@ -133,6 +138,7 @@ fn lift(tick: u64) -> remains_sim::Shelf {
 
 struct App {
     land: remains_import::Land,
+    objects: std::collections::HashMap<remains_import::Coord, remains_sim::objects::Objects>,
     textures: remains_import::Textures,
     origins: [remains_import::Coord; SCENARIOS.len()],
     room: remains_import::Coord,
@@ -170,6 +176,10 @@ impl App {
             self.land.get_mut(&self.origins[6]).unwrap().grid.2.pop();
         }
         self.room = self.origins[index];
+        let grid = &mut self.land.get_mut(&self.room).unwrap().grid;
+        grid.2.clear();
+        self.objects
+            .insert(self.room, remains_sim::objects::Objects::spawn(grid));
         self.scenario = index;
         let case = &SCENARIOS[index];
         self.world = World::with_stats(case.start, self.world.stats());
@@ -249,7 +259,13 @@ impl App {
                         .last_mut()
                         .unwrap() = lift(self.world.ticks + 1);
                 }
-                if self.world.tick_land(&self.land, &mut self.room, input) {
+                let from = self.room;
+                let changed = self.world.tick_land(&self.land, &mut self.room, input);
+                self.world.step_objects(
+                    &mut self.land.get_mut(&from).unwrap().grid,
+                    self.objects.get_mut(&from).unwrap(),
+                );
+                if changed {
                     self.show_room();
                 } else {
                     self.pose.tick(&self.world);
@@ -264,6 +280,7 @@ impl App {
         };
         let t = (self.world.ticks as f64 + alpha) / HZ as f64;
         gpu.set_pose(&self.player, self.pose);
+        gpu.update_objects(&self.objects[&self.room], alpha);
         let platform = if self.scenario == 6 && self.room == self.origins[6] {
             let from = lift(self.world.ticks.saturating_sub(1));
             let to = lift(self.world.ticks);
@@ -318,6 +335,7 @@ impl App {
                 Clip::Trot,
                 Clip::Stay,
                 Clip::Jump,
+                Clip::Stay,
             ][self.scenario];
             let ok = self.pose.clip == expected
                 && match self.scenario {
@@ -345,6 +363,7 @@ impl App {
                             && (point.y - lift(self.world.ticks).top).abs() < 1e-6
                     }
                     7 => self.world.flying() && point.y < 585.,
+                    8 => self.world.support() == Support::Shelf && point.y > 410. && point.y < 435.,
                     _ => false,
                 };
             let report = format!(
@@ -457,6 +476,7 @@ impl ApplicationHandler for App {
                 | KeyCode::F8
                 | KeyCode::F9
                 | KeyCode::F10
+                | KeyCode::F11
                     if state.is_pressed() && !self.smoke =>
                 {
                     self.select(match key {
@@ -467,7 +487,8 @@ impl ApplicationHandler for App {
                         KeyCode::F7 => 4,
                         KeyCode::F8 => 5,
                         KeyCode::F9 => 6,
-                        _ => 7,
+                        KeyCode::F10 => 7,
+                        _ => 8,
                     });
                 }
                 KeyCode::F6 if state.is_pressed() && !self.smoke => {
@@ -517,12 +538,20 @@ fn run(smoke: bool) -> Result<(), String> {
             return Err(format!("Неизвестный аргумент {arg:?}"));
         }
     }
-    let (land, materials) = remains_import::load_land(&root).map_err(|e| {
+    let (mut land, materials) = remains_import::load_land(&root).map_err(|e| {
         format!(
             "{}\n{e}\nПоместите RemainsRust.exe рядом с Remains.exe и проверьте файлы игры.",
             root.display()
         )
     })?;
+    for room in land.values() {
+        if room.grid.1.boxes.len() > 32 {
+            return Err(format!(
+                "{} exceeds the atlas capacity of 32 objects",
+                room.name
+            ));
+        }
+    }
     let mut origins = [(0, 0); SCENARIOS.len()];
     for (index, case) in SCENARIOS.iter().enumerate() {
         origins[index] = land
@@ -541,7 +570,15 @@ fn run(smoke: bool) -> Result<(), String> {
         .map_err(|e| format!("pfe.swf visualPlayer — {e}"))?;
     let events = EventLoop::new().map_err(|e| e.to_string())?;
     events.set_control_flow(ControlFlow::Wait);
+    if land.values().any(|room| room.grid.1.boxes.len() > 32) {
+        return Err("Room exceeds the 32 object atlas limit".into());
+    }
+    let objects = land
+        .iter_mut()
+        .map(|(&key, room)| (key, remains_sim::objects::Objects::spawn(&mut room.grid)))
+        .collect();
     let mut app = App {
+        objects,
         land,
         textures,
         player,
@@ -764,6 +801,32 @@ mod tests {
             70,
         );
         assert_eq!(slope.sample(1.).y, 480., "{:?}", slope.sample(1.));
+    }
+
+    #[test]
+    #[ignore = "requires REMAINS_GAME pointing to the base installation"]
+    fn installed_floating_box() {
+        let root = PathBuf::from(env::var_os("REMAINS_GAME").unwrap());
+        let (mut land, materials) = remains_import::load_land(&root).unwrap();
+        assert_eq!(
+            land.values().map(|r| r.grid.1.boxes.len()).sum::<usize>(),
+            117
+        );
+        let grid = &mut land.get_mut(&(4, 1)).unwrap().grid;
+        let mut objects = remains_sim::objects::Objects::spawn(grid);
+        let mut world = World::with_stats(SCENARIOS[8].start, materials.player_stats);
+        for tick in 1..=120 {
+            world.tick(grid, Input::default());
+            world.step_objects(grid, &mut objects);
+            assert_eq!(world.support() == remains_sim::Support::Shelf, tick >= 9);
+            let expected = match tick {
+                9 => 412.41840315121283,
+                30 => 434.3456281849507,
+                110 => 474.34697457978405,
+                _ => continue,
+            };
+            assert!((world.sample(1.).y - expected).abs() < 1e-6);
+        }
     }
 
     #[test]

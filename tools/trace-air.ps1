@@ -39,7 +39,7 @@ try {
     $p.WaitForExit()
 }
 $lines = Get-Content $log
-if ($lines -match '^ERROR' -or $lines -notcontains 'DONE' -or ($lines -match '^T ').Count -ne 2900) {
+if ($lines -match '^ERROR' -or $lines -notcontains 'DONE' -or ($lines -match '^T ').Count -ne 2900 -or ($lines -match '^B ').Count -ne 640 -or ($lines -match '^R ').Count -ne 120) {
     throw "Incomplete capture. See $log"
 }
 Get-FileHash $swf,"$Game/Rooms/rooms_begin.xml",$log | ConvertTo-Json | Set-Content "$work/hashes.json"

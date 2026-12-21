@@ -188,14 +188,34 @@ impl Scenery {
             &root.join("pfe.swf"),
             &HashSet::from(["tileFront", "tileVoda"]),
         )?;
-        let entries = land
+        let mut entries = land
             .values()
             .flat_map(|r| r.grid.1.decorations.iter())
             .flat_map(|d| [d.symbol.clone(), light_symbol(&d.symbol)])
             .collect::<HashSet<_>>();
+        for room in land.values() {
+            entries.extend(
+                room.grid
+                    .1
+                    .boxes
+                    .iter()
+                    .map(|b| format!("vis{}", b.spec.id)),
+            );
+        }
         let names = entries.iter().map(String::as_str).collect();
         let props = Bank::read(&root.join("texture1.swf"), &names)?;
         Ok(Self { level, props })
+    }
+
+    pub fn objects(&self, grid: &Grid) -> Vec<u8> {
+        let mut dst = Pixmap::new(1024, 512).unwrap();
+        for (i, b) in grid.1.boxes.iter().enumerate() {
+            let tr =
+                Transform::from_translate((i % 8 * 128 + 64) as f32, (i / 8 * 128 + 112) as f32);
+            self.props
+                .draw(&mut dst, &format!("vis{}", b.spec.id), 0, tr, 1.);
+        }
+        dst.take()
     }
 
     pub fn background(&self, dst: &mut Pixmap, grid: &Grid) {

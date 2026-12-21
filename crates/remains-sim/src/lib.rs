@@ -1,4 +1,5 @@
 //! Deterministic stepping, independent of windowing and wall-clock time.
+pub mod objects;
 mod pers;
 pub mod pony;
 pub use pers::Pers;
@@ -82,6 +83,7 @@ pub struct World {
 
 struct Body {
     pers: Pers,
+    impact: Option<(usize, f64)>,
     platform: Option<(usize, remains_data::Shelf)>,
     carry: Point,
     stamina: f64,
@@ -119,6 +121,7 @@ impl Default for Body {
             pos: START,
             pers: Pers::default(),
             platform: None,
+            impact: None,
             carry: Point::default(),
             stamina: 1000.,
             exhausted: false,
@@ -209,6 +212,7 @@ impl World {
         }
         self.prev = self.body.pos;
         self.body.exit = None;
+        self.body.impact = None;
         self.body.forces(input.run);
         self.body.platform_motion(grid);
         self.body.control(grid, input);
@@ -218,6 +222,13 @@ impl World {
         if self.body.support != Support::Air && !input.jump {
             self.body.jump_left = 8;
         }
+    }
+    // @as3 partial fe.loc.Location.step | Resolve the player's weight before stepping boxes.
+    pub fn step_objects(&mut self, grid: &mut Grid, objects: &mut objects::Objects) {
+        if let Some((index, dy)) = self.body.impact.take() {
+            objects.impact(index, dy, self.body.stats.mass / 50.);
+        }
+        objects.tick(grid);
     }
     pub fn running(&self) -> bool {
         self.body.running
@@ -729,6 +740,7 @@ impl Body {
                     && y > s.top
             }) {
                 self.platform = Some((index, *shelf));
+                self.impact = Some((index, self.speed.y));
                 y = shelf.top;
                 support = Support::Shelf;
             }

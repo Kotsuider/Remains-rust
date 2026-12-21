@@ -18,6 +18,30 @@ struct Params {
 
 @group(0) @binding(5) var water: texture_2d<f32>;
 
+@group(0) @binding(6) var boxes: texture_2d<f32>;
+
+fn room_objects(p:vec2f,base:vec3f,debug:bool)->vec3f {
+    var rgb=base;
+    let count=u32(bitcast<f32>(data[3504u]));
+    for(var i=0u;i<count;i++){
+        let k=3505u+i*4u;
+        let delta=p-bitcast<vec2f>(vec2u(data[k],data[k+1u]));
+        if debug {
+            let size=bitcast<vec2f>(vec2u(data[k+2u],data[k+3u]));
+            let d=abs(delta+vec2f(0.,size.y*0.5))-size*0.5;
+            if all(d<vec2f(0.)){rgb=select(mix(rgb,amber,0.28),amber,any(d>vec2f(-2.)));}
+        }else{
+            let local=delta+vec2f(64.,112.);
+            if all(local>=vec2f(0.5)) && all(local<vec2f(127.5)){
+                let cell=vec2f(f32(i%8u),f32(i/8u));
+                let texel=textureSampleLevel(boxes,bilinear,(cell*128.+local)/vec2f(1024.,512.),0.);
+                rgb=texel.rgb+rgb*(1.-texel.a);
+            }
+        }
+    }
+    return rgb;
+}
+
 @vertex fn vertex(@builtin(vertex_index) id: u32) -> @builtin(position) vec4f {
     let p = vec2f(f32((id << 1u) & 2u), f32(id & 2u));
     return vec4f(p * 2.0 - 1.0, 0.0, 1.0);
@@ -119,6 +143,7 @@ fn scene(p:vec2f) -> vec3f {
         color+=vec3f(0.11,0.105,0.08)*(1.0-smoothstep(0.0,2.5,q.y-top));
     }
 
+    color=room_objects(p,color,false);
     let light=(p-u.marker+vec2f(0.0,42.0))/vec2f(315.0,245.0);
     color*=vec3f(0.85,0.90,0.95)+vec3f(0.38,0.33,0.25)*exp(-dot(light,light));
     let deck=p-u.platform.xy;
@@ -178,7 +203,7 @@ fn play_view(pos:vec2f) -> vec3f {
     var col = night;
     let border = abs(m-vec2f(576.0,300.0))-vec2f(576.0,300.0);
     if all(border<vec2f(2.0)) {col=vec3f(0.22,0.38,0.4);}
-    if all(m>=vec2f(0.0)) && all(m<vec2f(1152.0,600.0)) {col=map_color(m);}
+    if all(m>=vec2f(0.0)) && all(m<vec2f(1152.0,600.0)) {col=room_objects(m/0.6,map_color(m),true);}
     let deck=m/0.6-u.platform.xy;
     if u.platform.w>0.0 && all(deck>=vec2f(0.0)) && deck.x<u.platform.z && deck.y<10.0 {col=amber;}
     if all(border>vec2f(-12.0)) && all(border<vec2f(3.0)) && any(border>=vec2f(0.0)) {col=mint;}

@@ -53,6 +53,7 @@ pub struct Shelf {
 
 #[derive(Clone, Debug, Default)]
 pub struct RoomArt {
+    pub boxes: Vec<BoxSpawn>,
     pub wall: String,
     pub color: String,
     pub water_kind: usize,
@@ -122,4 +123,24 @@ impl Default for PlayerStats {
             hp: 40.,
         }
     }
+}
+
+/// Physical properties of an AllData obj with tip="box".
+#[derive(Clone, Debug)]
+pub struct BoxSpec {
+    pub id: String,
+    pub width: f64,
+    pub height: f64,
+    pub cells: f64,
+    pub mass: f64,
+    pub buoyancy: f64,
+    pub fixed: bool,
+    pub shelf: bool,
+}
+
+#[derive(Clone, Debug)]
+pub struct BoxSpawn {
+    pub spec: BoxSpec,
+    pub x: f64,
+    pub y: f64,
 }

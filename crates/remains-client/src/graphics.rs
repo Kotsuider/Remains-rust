@@ -18,6 +18,7 @@ pub struct Graphics {
     layer: wgpu::Texture,
     sprite: wgpu::Texture,
     water: wgpu::Texture,
+    boxes: wgpu::Texture,
     pose: Option<Pose>,
     pub textured: bool,
     pub adapter: String,
@@ -113,6 +114,21 @@ impl Graphics {
             view_formats: &[],
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
         });
+        let boxes = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("Room objects"),
+            size: wgpu::Extent3d {
+                width: 1024,
+                height: 512,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba8Unorm,
+            view_formats: &[],
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        });
+        let props = boxes.create_view(&Default::default());
         let liquid = water.create_view(&Default::default());
         let avatar = sprite.create_view(&Default::default());
         let view = layer.create_view(&Default::default());
@@ -152,6 +168,10 @@ impl Graphics {
                     resource: wgpu::BindingResource::TextureView(&avatar),
                 },
                 wgpu::BindGroupEntry {
+                    binding: 6,
+                    resource: wgpu::BindingResource::TextureView(&props),
+                },
+                wgpu::BindGroupEntry {
                     binding: 5,
                     resource: wgpu::BindingResource::TextureView(&liquid),
                 },
@@ -169,6 +189,7 @@ impl Graphics {
             layer,
             sprite,
             water,
+            boxes,
             pose: None,
             textured: true,
             adapter: adapter.get_info().name,
@@ -192,7 +213,36 @@ impl Graphics {
         );
         self.pose = Some(pose);
     }
+    pub fn update_objects(&self, objects: &remains_sim::objects::Objects, alpha: f64) {
+        let mut words = [0f32; 1 + 32 * 4];
+        words[0] = objects.bodies.len() as f32;
+        for (i, b) in objects.bodies.iter().enumerate() {
+            let x = b.prev.x + (b.pos.x - b.prev.x) * alpha;
+            let y = b.prev.y + (b.pos.y - b.prev.y) * alpha;
+            words[1 + i * 4..5 + i * 4].copy_from_slice(&[
+                x as f32,
+                y as f32,
+                b.spec.width as f32,
+                b.spec.height as f32,
+            ]);
+        }
+        self.queue.write_buffer(
+            &self.tiles,
+            (crate::hud::OBJECT_OFFSET * 4) as u64,
+            bytemuck::cast_slice(&words),
+        );
+    }
     pub fn set_room(&self, grid: &Grid, label: &str, textures: &Textures) {
+        self.queue.write_texture(
+            self.boxes.as_image_copy(),
+            &textures.object_atlas(grid),
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(4096),
+                rows_per_image: Some(512),
+            },
+            self.boxes.size(),
+        );
         self.queue.write_texture(
             self.water.as_image_copy(),
             &textures.water(grid),

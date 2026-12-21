@@ -88,6 +88,49 @@ public function probe(e:Event):void {
                 if(g.dash_t>0) g.dash_t--;
             }
         }
+        w.land.locX=4;w.land.locY=1;w.land.ativateLoc();
+        for(var rx:int=0;rx<5;rx++) for(var ry:int=0;ry<7;ry++) {
+            if(!w.land.locs[rx] || !w.land.locs[rx][ry]) continue;
+            var room:Object=w.land.locs[rx][ry][0];
+            if(room==null) continue;
+            for each(var item:Object in room.objs) {
+                trace("OBJECT",room.id,item.id,item.begX,item.begY,item.X,item.Y,item.scX,item.scY,item.massa,int(item.shelf),item.ddyPlav);
+            }
+        }
+        for each(var crate:Object in g.loc.objs) {
+            if(crate.id!="woodbox" || crate.begX>700) continue;
+            // Restore the bounds used by the earlier platform tests.
+            crate.X1=crate.X-crate.scX/2;crate.X2=crate.X+crate.scX/2;
+            crate.Y1=crate.Y-crate.scY;crate.Y2=crate.Y;crate.cdx=0;crate.cdy=0;
+            // The earlier synthetic tests moved this support without stepping it.
+            crate.dx=0;crate.dy=0;crate.isPlav=true;crate.isPlav2=false;
+            crate.fixPlav=true;crate.stay=false;crate.osnova=null;
+            g.setPos(640,370);g.dx=0;g.dy=0;g.stay=false;g.stayOsn=null;
+            g.isLaz=0;g.isPlav=false;g.inWater=false;g.walk=0;
+            trace("RIDER",g.massa,crate.massa);
+            for(var ride:int=1;ride<=120;ride++){
+                g.forces();g.control();
+                var div:int=Math.floor(Math.max(Math.abs(g.dx+g.osndx),Math.abs(g.dy+g.osndy))/9)+1;
+                for(var sub:int=0;sub<div;sub++){g.run(div);}
+                g.checkWater();
+                crate.step();
+                trace("R",ride,g.Y,g.dy,int(g.stay),crate.Y,crate.dy,int(crate.fixPlav));
+            }
+            for(var test:int=0;test<4;test++){
+                crate.X=[460,620,460,980][test];
+                crate.Y=[350,479,600,100][test];
+                crate.dx=[0,0,0,12][test];crate.dy=0;
+                crate.X1=crate.X-crate.scX/2;crate.X2=crate.X+crate.scX/2;
+                crate.Y1=crate.Y-crate.scY;crate.Y2=crate.Y;
+                crate.stay=false;crate.fixPlav=false;crate.osnova=null;
+                crate.isPlav=false;crate.isPlav2=false;
+                trace("BOX",crate.id,crate.X,crate.Y,crate.dx,crate.dy);
+                for(var tick:int=1;tick<=160;tick++){
+                    crate.step();
+                    trace("B",tick,crate.X,crate.Y,crate.dx,crate.dy,int(crate.stay),int(crate.isPlav),int(crate.isPlav2),int(crate.fixPlav));
+                }
+            }
+        }
     } catch(err:Error) {
         trace("ERROR",err,err.getStackTrace());
     }
