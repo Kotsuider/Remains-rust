@@ -53,15 +53,15 @@ The client locates the installation from its own executable path. It reads `appl
 | A / D or ← / → | Move left / right |
 | Shift + A / D | Run on level ground |
 | X or Shift + double-tap A/D | Dash on the ground, with a 30-tick cooldown. |
-| W or ↑ | Climb a ladder, otherwise jump or swim up |
-| Z | Jump without grabbing a ladder, let go or jump off with A / D |
-| E | Climb or swim up |
-| S or ↓ | Crouch (E to stand), climb down or dive |
-| S + W | Drop through a one-way platform |
+| W, E or ↑ | Climb a ladder, stand up or swim up |
+| Space or Z | Jump (Z without grabbing a ladder), let go or jump off with A / D |
+| S or ↓ | Crouch (W / E to stand), climb down or dive |
+| S + S or S + Space | Drop through a one-way platform |
 | R | Reset to the current starting point |
 | F5 | Toggle between textures and the collision view |
 | F6 | Cycle through follow, cover and whole-room views |
-| Space / Esc | Pause / quit |
+| F12 | Toggle responsiveness mode (`RESP` — jump buffer, coyote time, instant sprint start / `CLASSIC` — 1:1 with AIR) |
+| P / Esc | Pause / quit |
 
 | Scenario | Try this |
 | --- | --- |
@@ -70,9 +70,9 @@ The client locates the installation from its own executable path. It reads `appl
 | **F3** · Water | Wait until the character is underwater. Hold E to surface, then S to dive. |
 | **F4** · Ladder | Hold W, ↑ or E to reach the landing. Release to stop or hold S to descend. |
 | **F7** · Crawlspace | Hold E + D to climb the ledge and crouch. Keep moving right. Use E + A from the other side. |
-| **F8** · Shore | Hold W + D to jump onto the right bank. E alone swims to the surface. |
-| **F9** · Platform | Land on the moving platform above the pool. Jump with Z or drop through with S + W. |
-| **F10** · Flight | Tap Z in midair to toggle flight. From the ground, jump first and release Z. Fly up with E, down with S and sideways with A or D. |
+| **F8** · Shore | Hold Space + D to jump onto the right bank. E or W alone swims to the surface. |
+| **F9** · Platform | Land on the moving platform above the pool. Jump with Space or Z, or drop through with S + S or S + Space. |
+| **F10** · Flight | Tap Space or Z in midair to toggle flight. From the ground, jump first and release. Fly up with W/E, down with S and sideways with A or D. |
 | **F11** · Floating box | Leave the controls idle. The player lands on a wooden box and sinks with it. F5 shows collision bounds. |
 
 The window title shows the current support, water state, frame rate and simulation tick. Losing focus pauses the simulation.
@@ -113,8 +113,9 @@ Only a successful **push to main** publishes a GitHub pre-release. Each release 
 
 | Crate | Responsibility |
 | --- | --- |
-| [remains-data](crates/remains-data) | Shared tile and room types |
+| [remains-data](crates/remains-data) | Shared tile, room and class layout types |
 | [remains-import](crates/remains-import) | SWF assets, material definitions, XML room decoding and player rasterization |
+| [remains-logic](crates/remains-logic) | Idiomatic Rust implementations of 461 level-one methods (`native/`), `generated/` parity oracle and session `Runtime` |
 | [remains-sim](crates/remains-sim) | Fixed-step simulation and tile collisions |
 | [remains-replay](crates/remains-replay) | Tick-by-tick comparison with AIR recordings |
 | [remains-client](crates/remains-client) | Window, input and GPU rendering with winit and wgpu |

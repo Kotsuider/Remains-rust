@@ -64,7 +64,7 @@ pub fn scene_data(grid: &remains_import::Grid, label: &str) -> Vec<u32> {
     for text in [
         "REMAINS",
         label,
-        "AD MOVE SHIFT RUN X DASH W UP/JUMP Z JUMP S DOWN SPACE PAUSE R",
+        "AD MOVE SHIFT RUN X DASH SPACE JUMP W UP S DOWN SS DROP P PAUSE",
         "LIVE / 30 HZ",
         "PAUSED      ",
         "F1-F4 F7-F11  F5 MAP F6 ZOOM",

@@ -33,6 +33,7 @@ fn compare(w: &mut World, grid: &Grid, row: &[&str]) -> Result<Option<String>> {
         up: bit(row[4])?,
         jump: bit(row[5])?,
         down: bit(row[6])?,
+        double_down: false,
         reset: false,
     };
     w.tick(grid, input);

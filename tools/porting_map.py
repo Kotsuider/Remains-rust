@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "Docs/porting-map.md"
 SCRIPTS = ROOT / "extracted/pfe/scripts"
 STATES = {"generated": "Сгенерировано", "partial": "Частично", "ported": "Перенесено", "verified": "Сверено"}
+STATE_RANK = {"partial": 0, "generated": 1, "ported": 2, "verified": 3}
 NEXT = {
     "fe.unit.Unit.getXmlParam": "Параметры тела и скорости из данных персонажа",
     "fe.unit.UnitPlayer.setWeaponPos": "Точка крепления оружия",
@@ -220,7 +221,7 @@ def generate():
     if missing := NEXT.keys() - methods.keys():
         raise SystemExit(f"Unknown methods {missing}")
     mapped = mappings(methods)
-    states = {k: min((r[0] for r in rows), key=list(STATES).index)
+    states = {k: max((r[0] for r in rows), key=STATE_RANK.get)
               for k, rows in mapped.items()}
     counts = Counter(states.values())
     levels, layers = write_layers(classes, methods, states)
@@ -241,7 +242,7 @@ def generate():
         f"| В плане | {len(NEXT)} | Ближайшие задачи |",
         f"| Без отметки | {len(methods)-len(mapped)-len(NEXT)} | Соответствие пока не указано |",
         "", "## Реализация", "",
-        "У методов с машинным переводом показываем статус «Сгенерировано». В таблице ниже сохранены и отдельные частичные реализации клиента.",
+        "Сводный статус выбирается по самой полной реализации (идиоматичная реализация приоритетнее эталонного машинного перевода в `generated/`). В таблице ниже сохранены все аннотированные реализации, включая эталоны.",
         "", "| Уровень | AS3 | Статус | Rust | Что охвачено |", "|---|---|---|---|---|",
     ]
     for k in sorted(mapped, key=lambda k: (levels[k], k)):

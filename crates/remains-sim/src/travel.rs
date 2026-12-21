@@ -67,10 +67,7 @@ impl Exit {
 // The original probes the destination with a box four pixels narrower than the body.
 // It tests the entire physical cell, even for a partial tile.
 fn entry_clear(half_width: f64, grid: &Grid, p: Point, height: f64) -> bool {
-    // Only the physics code is read during a transition. Share immutable cells by code.
-    let runtime = remains_logic::Runtime::default();
-    let result = runtime.collision_unit(grid, p.x, p.y, half_width * 2. - 4., height);
-    matches!(result, Ok(false))
+    !remains_logic::collision_unit_grid(grid, p.x, p.y, half_width * 2. - 4., height)
 }
 
 impl World {

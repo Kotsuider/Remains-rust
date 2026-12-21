@@ -5,7 +5,7 @@ mod graphics;
 mod hud;
 
 use graphics::Graphics;
-use remains_sim::{Clock, HZ, Input, Point, World};
+use remains_sim::{Clock, Feel, HZ, Input, Point, World};
 use std::{
     collections::HashSet,
     env,
@@ -26,24 +26,38 @@ use winit::{
 struct Controls {
     held: HashSet<KeyCode>,
     pressed: HashSet<KeyCode>,
-    tap_window: [u8; 2],
-    double_tap: bool,
+    tap_window: [u8; 3],
+    last_horizontal: i8,
+    dash_latched: bool,
+    double_down: bool,
 }
 
 impl Controls {
     fn key(&mut self, key: KeyCode, down: bool) {
-        let side = match key {
+        let tap = match key {
             KeyCode::KeyA | KeyCode::ArrowLeft => Some(0),
             KeyCode::KeyD | KeyCode::ArrowRight => Some(1),
+            KeyCode::KeyS | KeyCode::ArrowDown => Some(2),
             _ => None,
         };
         if down {
             if self.held.insert(key) {
                 self.pressed.insert(key);
-                self.double_tap |= side.is_some_and(|i| self.tap_window[i] > 0);
+                match tap {
+                    Some(i @ (0 | 1)) => {
+                        self.last_horizontal = if i == 0 { -1 } else { 1 };
+                        let shift = self.held.contains(&KeyCode::ShiftLeft)
+                            || self.held.contains(&KeyCode::ShiftRight);
+                        if shift && self.tap_window[i] > 0 {
+                            self.dash_latched = true;
+                        }
+                    }
+                    Some(2) => self.double_down |= self.tap_window[2] > 0,
+                    _ => {}
+                }
             }
         } else if self.held.remove(&key)
-            && let Some(i) = side
+            && let Some(i) = tap
         {
             self.tap_window[i] = 5;
         }
@@ -53,16 +67,26 @@ impl Controls {
         let pressed = |k| self.held.contains(&k) || self.pressed.contains(&k);
         let active = |a, b| i8::from(pressed(a) || pressed(b));
         let run = active(ShiftLeft, ShiftRight) != 0;
-        let double_tap = std::mem::take(&mut self.double_tap);
+        let left = active(KeyA, ArrowLeft) != 0;
+        let right = active(KeyD, ArrowRight) != 0;
+        let horizontal = match (left, right) {
+            (true, true) => self.last_horizontal,
+            (true, false) => -1,
+            (false, true) => 1,
+            (false, false) => 0,
+        };
+        let dash_latched = std::mem::take(&mut self.dash_latched);
+        let double_down = std::mem::take(&mut self.double_down);
         let input = Input {
-            horizontal: active(KeyD, ArrowRight) - active(KeyA, ArrowLeft),
-            dash: self.pressed.contains(&KeyX) || (run && double_tap),
+            horizontal,
+            dash: self.pressed.contains(&KeyX) || dash_latched,
             run,
             up: !pressed(KeyZ)
                 && (active(KeyE, ArrowUp) != 0 || pressed(KeyW))
                 && active(KeyS, ArrowDown) == 0,
-            jump: active(KeyW, ArrowUp) != 0 || pressed(KeyZ),
+            jump: pressed(Space) || pressed(KeyZ),
             down: active(KeyS, ArrowDown) != 0,
+            double_down,
             reset: self.pressed.contains(&KeyR),
         };
         self.tap_window = self.tap_window.map(|n| n.saturating_sub(1));
@@ -105,7 +129,7 @@ const SCENARIOS: [Scenario; 9] = [
     },
     Scenario {
         name: "room_4_1",
-        label: "F8 / SHORE / W + D",
+        label: "F8 / SHORE / SPACE + D",
         start: Point { x: 660., y: 540. },
     },
     Scenario {
@@ -182,7 +206,9 @@ impl App {
             .insert(self.room, remains_sim::objects::Objects::spawn(grid));
         self.scenario = index;
         let case = &SCENARIOS[index];
+        let feel = self.world.feel();
         self.world = World::with_stats(case.start, self.world.stats());
+        self.world.set_feel(feel);
         self.world.pers_mut().able_fly = index == 7;
         if index == 6 {
             self.land.get_mut(&self.room).unwrap().grid.2.push(lift(0));
@@ -391,8 +417,13 @@ impl App {
         }
         if !self.smoke && (elapsed >= Duration::from_secs(1) || !running) {
             let fps = self.frames as f64 / elapsed.as_secs_f64().max(0.001);
+            let mode = if self.world.feel() == Feel::RESPONSIVE {
+                "RESP"
+            } else {
+                "CLASSIC"
+            };
             window.set_title(&format!(
-                "Remains Rust   /   {}   /   {:?} · {:?}   /   {fps:.0} FPS   /   tick {}   /   {}",
+                "Remains Rust   /   {}   /   {:?} · {:?}   /   {mode}   /   {fps:.0} FPS   /   tick {}   /   {}",
                 self.land[&self.room].name,
                 self.world.support(),
                 self.world.water(),
@@ -438,7 +469,13 @@ impl ApplicationHandler for App {
             WindowEvent::CloseRequested => events.exit(),
             WindowEvent::Focused(focus) => {
                 self.focused = focus;
-                self.reset_time();
+                if !focus {
+                    self.reset_time();
+                } else {
+                    self.last = Instant::now();
+                    self.stats = self.last;
+                    self.frames = 0;
+                }
                 if let Some((w, _)) = &self.display {
                     w.request_redraw();
                 }
@@ -503,7 +540,18 @@ impl ApplicationHandler for App {
                         window.request_redraw();
                     }
                 }
-                KeyCode::Space if state.is_pressed() => {
+                KeyCode::F12 if state.is_pressed() && !self.smoke => {
+                    let next = if self.world.feel() == Feel::RESPONSIVE {
+                        Feel::CLASSIC
+                    } else {
+                        Feel::RESPONSIVE
+                    };
+                    self.world.set_feel(next);
+                    if let Some((window, _)) = &self.display {
+                        window.request_redraw();
+                    }
+                }
+                KeyCode::KeyP if state.is_pressed() => {
                     self.paused = !self.paused;
                     self.reset_time();
                     if let Some((w, _)) = &self.display {
@@ -577,6 +625,10 @@ fn run(smoke: bool) -> Result<(), String> {
         .iter_mut()
         .map(|(&key, room)| (key, remains_sim::objects::Objects::spawn(&mut room.grid)))
         .collect();
+    let mut world = World::with_stats(SCENARIOS[0].start, materials.player_stats);
+    if !smoke {
+        world.set_feel(Feel::RESPONSIVE);
+    }
     let mut app = App {
         objects,
         land,
@@ -588,7 +640,7 @@ fn run(smoke: bool) -> Result<(), String> {
         origins,
         scenario: 0,
         display: None,
-        world: World::with_stats(SCENARIOS[0].start, materials.player_stats),
+        world,
         clock: Clock::default(),
         controls: Controls::default(),
         last: Instant::now(),
@@ -667,6 +719,56 @@ mod tests {
         let next = c.consume();
         assert!(!next.reset);
         assert_eq!(next.horizontal, 1);
+    }
+
+    #[test]
+    fn space_jumps_w_climbs_and_double_s_drops() {
+        let mut c = Controls::default();
+        c.key(KeyCode::Space, true);
+        let inp = c.consume();
+        assert!(inp.jump);
+        assert!(!inp.up);
+        c.key(KeyCode::Space, false);
+
+        c.key(KeyCode::KeyW, true);
+        let inp = c.consume();
+        assert!(inp.up);
+        assert!(!inp.jump);
+        c.key(KeyCode::KeyW, false);
+
+        for delay in [1, 4, 5, 8] {
+            let mut c = Controls::default();
+            c.key(KeyCode::KeyS, true);
+            c.key(KeyCode::KeyS, false);
+            for _ in 0..delay {
+                assert!(!c.consume().double_down);
+            }
+            c.key(KeyCode::KeyS, true);
+            c.key(KeyCode::KeyS, false);
+            assert_eq!(c.consume().double_down, delay < 5);
+            assert!(!c.consume().double_down);
+        }
+    }
+
+    #[test]
+    fn horizontal_overlap_uses_last_key_and_dash_survives_shift_release() {
+        let mut c = Controls::default();
+        c.key(KeyCode::KeyA, true);
+        assert_eq!(c.consume().horizontal, -1);
+        c.key(KeyCode::KeyD, true);
+        assert_eq!(c.consume().horizontal, 1);
+        c.key(KeyCode::KeyD, false);
+        assert_eq!(c.consume().horizontal, -1);
+        c.key(KeyCode::KeyA, false);
+
+        c.key(KeyCode::ShiftLeft, true);
+        c.key(KeyCode::KeyD, true);
+        c.key(KeyCode::KeyD, false);
+        c.consume();
+        c.key(KeyCode::KeyD, true);
+        c.key(KeyCode::KeyD, false);
+        c.key(KeyCode::ShiftLeft, false);
+        assert!(c.consume().dash);
     }
 
     #[test]

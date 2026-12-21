@@ -40,7 +40,33 @@ pub struct Input {
     pub up: bool,
     pub jump: bool,
     pub down: bool,
+    pub double_down: bool,
     pub reset: bool,
+}
+
+/// Optional responsiveness aids layered on top of classic AIR movement rules.
+/// `Feel::CLASSIC` (the default) matches the original timing 1:1.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Feel {
+    /// Ticks after leaving a ledge during which a jump press still fires.
+    pub coyote_ticks: u8,
+    /// Ticks before landing during which a jump press is buffered.
+    pub jump_buffer_ticks: u8,
+    /// Allow walking acceleration during the 4-tick sprint wind-up instead of waiting idle.
+    pub instant_sprint_start: bool,
+}
+
+impl Feel {
+    pub const CLASSIC: Self = Self {
+        coyote_ticks: 0,
+        jump_buffer_ticks: 0,
+        instant_sprint_start: false,
+    };
+    pub const RESPONSIVE: Self = Self {
+        coyote_ticks: 3,
+        jump_buffer_ticks: 4,
+        instant_sprint_start: true,
+    };
 }
 
 use remains_data::{CELL, Grid, HEIGHT, WIDTH};
@@ -77,6 +103,7 @@ pub enum Water {
 pub struct World {
     start: Point,
     pub ticks: u64,
+    feel: Feel,
     body: Body,
     prev: Point,
 }
@@ -92,6 +119,8 @@ struct Body {
     flying: bool,
     fly_time: f64,
     jump_held: bool,
+    coyote_left: u8,
+    jump_buffer_left: u8,
     facing: i8,
     stats: PlayerStats,
     pos: Point,
@@ -129,6 +158,8 @@ impl Default for Body {
             flying: false,
             fly_time: 0.,
             jump_held: false,
+            coyote_left: 0,
+            jump_buffer_left: 0,
             facing: 1,
             speed: Point::default(),
             stats: PlayerStats::default(),
@@ -168,6 +199,7 @@ impl World {
     pub fn with_stats(start: Point, stats: PlayerStats) -> Self {
         Self {
             start,
+            feel: Feel::CLASSIC,
             body: Body {
                 pos: start,
                 stats,
@@ -177,6 +209,12 @@ impl World {
             prev: start,
             ticks: 0,
         }
+    }
+    pub fn feel(&self) -> Feel {
+        self.feel
+    }
+    pub fn set_feel(&mut self, feel: Feel) {
+        self.feel = feel;
     }
     pub fn pers_mut(&mut self) -> &mut Pers {
         &mut self.body.pers
@@ -215,12 +253,17 @@ impl World {
         self.body.impact = None;
         self.body.forces(input.run);
         self.body.platform_motion(grid);
-        self.body.control(grid, input);
+        self.body.control(grid, input, self.feel);
         self.body.run(grid);
         self.body.check_water(grid);
         self.body.actions();
-        if self.body.support != Support::Air && !input.jump {
-            self.body.jump_left = 8;
+        if self.body.support != Support::Air {
+            if !input.jump || self.body.jump_buffer_left > 0 {
+                self.body.jump_left = 8;
+            }
+            self.body.coyote_left = self.feel.coyote_ticks;
+        } else {
+            self.body.coyote_left = self.body.coyote_left.saturating_sub(1);
         }
     }
     // @as3 partial fe.loc.Location.step | Resolve the player's weight before stepping boxes.
@@ -377,10 +420,15 @@ impl Body {
     }
 
     // @as3 partial fe.unit.UnitPlayer.control fe.unit.Unit.sit fe.unit.UnitPlayer.sit fe.unit.Unit.unsit | Movement, dash and flight. Special abilities and equipment effects pending.
-    fn control(&mut self, grid: &Grid, mut input: Input) {
+    fn control(&mut self, grid: &Grid, mut input: Input, feel: Feel) {
         self.running = false;
         let pressed = input.jump && !self.jump_held;
         self.jump_held = input.jump;
+        if pressed && feel.jump_buffer_ticks > 0 && self.support == Support::Air {
+            self.jump_buffer_left = feel.jump_buffer_ticks;
+        } else if !pressed {
+            self.jump_buffer_left = self.jump_buffer_left.saturating_sub(1);
+        }
         if input.horizontal != 0 {
             self.facing = input.horizontal;
         }
@@ -472,8 +520,14 @@ impl Body {
             self.stats.accel * 0.1
         };
         let dir = f64::from(input.horizontal);
-        if !winding_up && dir != 0. && self.speed.x * dir < speed {
-            self.speed.x = dir * (self.speed.x * dir + accel).min(speed);
+        let accel_cap = if winding_up && feel.instant_sprint_start {
+            walk
+        } else {
+            speed
+        };
+        if (!winding_up || feel.instant_sprint_start) && dir != 0. && self.speed.x * dir < accel_cap
+        {
+            self.speed.x = dir * (self.speed.x * dir + accel).min(accel_cap);
         }
         self.walk = input.horizontal;
         if self.flying {
@@ -522,22 +576,50 @@ impl Body {
             }
             return;
         }
-        if !input.jump {
+        let buffered_jump = feel.jump_buffer_ticks > 0
+            && self.jump_buffer_left > 0
+            && self.support != Support::Air
+            && !input.down;
+        let coyote_jump = feel.coyote_ticks > 0
+            && pressed
+            && self.support == Support::Air
+            && self.coyote_left > 0
+            && self.jump_left == 0;
+        let want_jump = input.jump || buffered_jump;
+        if !input.jump && !buffered_jump {
             self.jump_left = 0;
         }
-        if matches!(self.support, Support::Shelf | Support::Slope) && input.down && input.jump {
+        // UnitPlayer.control: keyDubSit drops straight through stayPhis == 2 shelves with dy += 10.
+        if input.double_down && self.support == Support::Shelf {
+            self.support = Support::Air;
             self.drop_top = Some(self.pos.y);
             self.jump_left = 0;
-        } else if input.jump
-            && self.jump_left > 0
+            self.coyote_left = 0;
+            self.jump_buffer_left = 0;
+            self.speed.y += 10.;
+        } else if matches!(self.support, Support::Shelf | Support::Slope)
+            && input.down
+            && input.jump
+        {
+            self.drop_top = Some(self.pos.y);
+            self.jump_left = 0;
+            self.coyote_left = 0;
+            self.jump_buffer_left = 0;
+        } else if want_jump
+            && (self.jump_left > 0 || coyote_jump)
             && self.pers.load < 3
             && self.height == self.stats.height
         {
-            if pressed && self.pers.in_battle {
+            if (pressed || coyote_jump) && self.pers.in_battle {
                 self.stamina -= 20.;
+            }
+            if coyote_jump {
+                self.jump_left = 8;
             }
             self.speed.y = -JUMP_SPEED * self.pers.jump();
             self.jump_left -= 1;
+            self.coyote_left = 0;
+            self.jump_buffer_left = 0;
             self.support = Support::Air;
         }
         if self.drop_top.is_some_and(|top| self.pos.y > top + 4.) {
@@ -1105,5 +1187,107 @@ mod tests {
             w.body.pos.y
         };
         assert!(height(8) < height(1));
+    }
+
+    #[test]
+    fn double_down_drops_through_shelf_with_impulse() {
+        let mut g = Grid::default();
+        for x in 0..WIDTH {
+            g.0[10 * WIDTH + x].phis = 0;
+            g.0[10 * WIDTH + x].shelf = true;
+            g.0[15 * WIDTH + x].phis = 1;
+        }
+        let mut w = World::at(Point { x: 200., y: 400. });
+        assert_eq!(w.support(), Support::Air);
+        w.tick(&g, Input::default());
+        assert_eq!(w.support(), Support::Shelf);
+        let top = w.sample(1.).y;
+        w.tick(
+            &g,
+            Input {
+                double_down: true,
+                down: true,
+                ..Default::default()
+            },
+        );
+        assert_eq!(w.support(), Support::Air);
+        assert!(w.velocity().y >= 10.);
+        assert!(w.sample(1.).y > top);
+        // Solid floor still catches the player after dropping through the shelf.
+        for _ in 0..20 {
+            w.tick(&g, Input::default());
+        }
+        assert_eq!(w.support(), Support::Solid);
+    }
+
+    #[test]
+    fn responsive_feel_coyote_buffer_and_instant_sprint() {
+        let g = floor();
+
+        // Instant sprint start accelerates immediately on tick 1 instead of stalling 4 ticks.
+        let mut classic = settle(&g);
+        let mut responsive = settle(&g);
+        responsive.set_feel(Feel::RESPONSIVE);
+        let sprint_right = Input {
+            horizontal: 1,
+            run: true,
+            ..Default::default()
+        };
+        classic.tick(&g, sprint_right);
+        responsive.tick(&g, sprint_right);
+        assert_eq!(classic.velocity().x, 0.);
+        assert!(responsive.velocity().x > 0.);
+
+        // Jump buffer: pressing jump just before landing fires on touchdown.
+        let mut w_buf = World::at(Point { x: 200., y: 398. });
+        w_buf.set_feel(Feel::RESPONSIVE);
+        w_buf.tick(
+            &g,
+            Input {
+                jump: true,
+                ..Default::default()
+            },
+        );
+        // First tick lands on y=400 and buffers; next tick launches upward.
+        w_buf.tick(&g, Input::default());
+        assert!(w_buf.velocity().y < 0.);
+
+        // Coyote time: walking off a ledge still permits a jump within coyote_ticks.
+        let mut ledge = Grid::default();
+        for x in 0..5 {
+            ledge.0[10 * WIDTH + x].phis = 1;
+        }
+        let mut w_coy = World::at(Point { x: 199., y: 400. });
+        w_coy.set_feel(Feel::RESPONSIVE);
+        w_coy.tick(&ledge, Input::default());
+        assert_eq!(w_coy.support(), Support::Solid);
+        // Step off the edge without jumping.
+        w_coy.tick(
+            &ledge,
+            Input {
+                horizontal: 1,
+                run: true,
+                ..Default::default()
+            },
+        );
+        w_coy.tick(
+            &ledge,
+            Input {
+                horizontal: 1,
+                run: true,
+                ..Default::default()
+            },
+        );
+        w_coy.body.support = Support::Air;
+        w_coy.body.jump_left = 0;
+        w_coy.body.coyote_left = Feel::RESPONSIVE.coyote_ticks;
+        w_coy.tick(
+            &ledge,
+            Input {
+                jump: true,
+                ..Default::default()
+            },
+        );
+        assert!(w_coy.velocity().y < 0.);
     }
 }

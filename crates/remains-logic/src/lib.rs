@@ -1,6 +1,7 @@
 //! Native level-one methods with shared object identity. No scripts are loaded at runtime.
 //! One Runtime owns one session. Host callbacks implement platform operations.
 pub use V::*;
+pub use native::collision_unit_grid;
 use remains_data::classes;
 use std::{
     cell::{Cell, RefCell},
@@ -8,6 +9,7 @@ use std::{
 };
 mod generated;
 mod host;
+mod native;
 mod ops;
 mod scene;
 mod xml;
@@ -352,7 +354,8 @@ impl Runtime {
 fn lookup(class: &str, name: &str) -> Option<(Method, bool)> {
     let mut current = Some(class);
     while let Some(owner) = current {
-        if let Some(found) = generated::lookup(owner, name) {
+        if let Some(found) = native::lookup(owner, name).or_else(|| generated::lookup(owner, name))
+        {
             return Some(found);
         }
         current = generated::parent(owner);

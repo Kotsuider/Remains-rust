@@ -10,28 +10,7 @@ impl Runtime {
         width: f64,
         height: f64,
     ) -> Result<bool> {
-        use remains_data::{HEIGHT, WIDTH};
-        let loc = self.instance("Location");
-        let mut tiles = BTreeMap::new();
-        let columns = (0..WIDTH)
-            .map(|col| {
-                self.array(
-                    (0..HEIGHT)
-                        .map(|row| {
-                            let code = grid.at(col, row).phis;
-                            tiles
-                                .entry(code)
-                                .or_insert_with(|| self.object(&[("phis", N(code.into()))]))
-                                .clone()
-                        })
-                        .collect(),
-                )
-            })
-            .collect();
-        self.set(loc.clone(), "spaceX", N(WIDTH as f64))?;
-        self.set(loc.clone(), "spaceY", N(HEIGHT as f64))?;
-        self.set(loc.clone(), "space", self.array(columns))?;
-        Ok(self.truth(self.call(loc, "collisionUnit", vec![N(x), N(y), N(width), N(height)])?))
+        Ok(native::collision_unit_grid(grid, x, y, width, height))
     }
 
     pub fn location(&self, grid: &remains_data::Grid) -> Result<V> {

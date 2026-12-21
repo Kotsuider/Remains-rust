@@ -43,7 +43,15 @@ impl Graphics {
         let mut config = surface
             .get_default_config(&adapter, size.width.max(1), size.height.max(1))
             .ok_or("Не удалось настроить поверхность окна")?;
-        config.present_mode = wgpu::PresentMode::Fifo;
+        let caps = surface.get_capabilities(&adapter);
+        config.present_mode = if caps.present_modes.contains(&wgpu::PresentMode::Mailbox) {
+            wgpu::PresentMode::Mailbox
+        } else if caps.present_modes.contains(&wgpu::PresentMode::AutoNoVsync) {
+            wgpu::PresentMode::AutoNoVsync
+        } else {
+            wgpu::PresentMode::Fifo
+        };
+        config.desired_maximum_frame_latency = 1;
         surface.configure(&device, &config);
         let shader = device.create_shader_module(wgpu::include_wgsl!("room.wgsl"));
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
