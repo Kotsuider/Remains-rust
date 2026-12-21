@@ -226,8 +226,10 @@ impl Scenery {
         if let Some(light) = light {
             for (c, l) in dst
                 .data_mut()
-                .chunks_exact_mut(4)
-                .zip(light.data().chunks_exact(4))
+                .as_chunks_mut::<4>()
+                .0
+                .iter_mut()
+                .zip(light.data().as_chunks::<4>().0)
             {
                 if l[3] == 0 {
                     continue;

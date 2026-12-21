@@ -35,7 +35,7 @@
 | 1 | `fe.unit.UnitPlayer.getStayFrame` L4718 | Частично | [client::advance](../crates/remains-client/src/animation.rs#L40) | Locomotion and stance changes. No combat, aim or idle variants. |
 | 2 | `fe.graph.BackObj.BackObj` L41 | Частично | [import::decoration](../crates/remains-import/src/materials.rs#L175) | XML positions, layer, scale, opacity and fixed frame. No randomized mirroring or light switches. |
 | 2 | `fe.graph.Grafon.drawBackWall` L706 | Частично | [import::backdrop](../crates/remains-import/src/textures.rs#L243) | Repeat the room wall or default concrete, excluding sky and cutout variants. |
-| 2 | `fe.graph.Grafon.drawWater` L921 | Частично | [import::water](../crates/remains-import/src/player/scenery.rs#L259) | Surface and submerged frames for each room type. Destruction updates pending. |
+| 2 | `fe.graph.Grafon.drawWater` L921 | Частично | [import::water](../crates/remains-import/src/player/scenery.rs#L261) | Surface and submerged frames for each room type. Destruction updates pending. |
 | 2 | `fe.inter.Appear.colorToTransform` L290 | Частично | [import::palette](../crates/remains-import/src/player/mod.rs#L101) | Default RGB multipliers without the appearance editor. |
 | 2 | `fe.loc.Tile.dec` L204 | Частично | [import::decode](../crates/remains-import/src/materials.rs#L223) | Tile codes and mirror variants. |
 | 2 | `fe.unit.Unit.checkStairs` L2579 | Частично | [sim::climb](../crates/remains-sim/src/terrain.rs#L64) | Ladder alignment, ascent, descent and release. |
@@ -50,7 +50,7 @@
 | 4 | `fe.unit.Unit.outLoc` L1880 | Частично | [sim::tick_land](../crates/remains-sim/src/travel.rs#L83) | Open XY exits only. Doors and scripted restrictions pending. |
 | 5 | `fe.inter.Camera.setZoom` L104 | Частично | [client::cycle](../crates/remains-client/src/camera.rs#L28) | Native view, cover and fit using the logical stage. No menu persistence. |
 | 6 | `fe.graph.Grafon.drawLoc` L355 | Частично | [import::lights](../crates/remains-import/src/player/scenery.rs#L209) | Static light overlays from the corresponding back_*_l clips. No dynamic occlusion. |
-| 6 | `fe.graph.Grafon.drawLoc` L355 | Частично | [import::compose](../crates/remains-import/src/textures.rs#L279) | Material fills, back objects, layered stair and ladder clips. Border masks pending. |
+| 6 | `fe.graph.Grafon.drawLoc` L355 | Частично | [import::compose](../crates/remains-import/src/textures.rs#L281) | Material fills, back objects, layered stair and ladder clips. Border masks pending. |
 | 6 | `fe.inter.Camera.calc` L162 | Частично | [client::tick](../crates/remains-client/src/camera.rs#L18) | Player tracking, small upward motion damping and vertical offset. Aim and shake pending. |
 | 6 | `fe.inter.Camera.setLoc` L70 | Частично | [client::enter](../crates/remains-client/src/camera.rs#L12) | Recenter at spawn and room transitions. The opening land uses fixed dimensions. |
 | 7 | `fe.unit.UnitPlayer.animate` L4142 | Частично | [client::advance](../crates/remains-client/src/animation.rs#L40) | Locomotion and stance changes. No combat, aim or idle variants. |

@@ -342,11 +342,18 @@ mod tests {
                 );
                 for i in 0..len {
                     let frame = player.pixels(clip, i, left, false);
-                    let visible = frame.chunks_exact(4).filter(|p| p[3] > 128).count();
+                    let visible = frame
+                        .as_chunks::<4>()
+                        .0
+                        .iter()
+                        .filter(|p| p[3] > 128)
+                        .count();
                     assert!(visible > 500, "empty {label} {i}");
                     assert!(
                         frame
-                            .chunks_exact(4)
+                            .as_chunks::<4>()
+                            .0
+                            .iter()
                             .all(|p| p[..3].iter().all(|v| *v <= p[3]))
                     );
                 }

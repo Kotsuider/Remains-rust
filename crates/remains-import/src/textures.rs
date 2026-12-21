@@ -48,7 +48,7 @@ impl Bitmap {
                 return Err("Пустое изображение".into());
             }
             let mut rgba = inflate(c.0, width * height * 4)?;
-            for px in rgba.chunks_exact_mut(4) {
+            for px in rgba.as_chunks_mut::<4>().0 {
                 px.rotate_left(1);
                 if kind == 20 {
                     px[3] = 255;
@@ -89,7 +89,7 @@ impl Bitmap {
             None
         };
         let mut rgba = Vec::with_capacity(count * 4);
-        for (i, pixel) in rgb.chunks_exact(3).enumerate() {
+        for (i, pixel) in rgb.as_chunks::<3>().0.iter().enumerate() {
             let a = alpha.as_ref().map_or(255, |v| v[i]);
             // Lossless2 stores premultiplied colors. Use the same layout here.
             for &ch in pixel {
@@ -139,7 +139,7 @@ fn color_filter(name: &str) -> [f32; 3] {
 fn tint(mut rgba: Vec<u8>, name: &str) -> Vec<u8> {
     let factors = color_filter(name);
     if factors != [1.; 3] {
-        for px in rgba.chunks_exact_mut(4) {
+        for px in rgba.as_chunks_mut::<4>().0 {
             for i in 0..3 {
                 px[i] = ((f32::from(px[i]) * factors[i]) as u8).min(px[3]);
             }
@@ -256,7 +256,9 @@ impl Textures {
             for y in y0..y0 + TILE {
                 let start = (y * WIDTH * TILE + x0) * 4;
                 for (dx, out) in dst.data_mut()[start..start + TILE * 4]
-                    .chunks_exact_mut(4)
+                    .as_chunks_mut::<4>()
+                    .0
+                    .iter_mut()
                     .enumerate()
                 {
                     let c = tex.pixel(x0 + dx, y);
@@ -288,7 +290,9 @@ impl Textures {
             for y in y0 + usize::from(t.quarter) * TILE / 4..y0 + height {
                 let start = (y * WIDTH * TILE + x0) * 4;
                 for (dx, out) in dst.data_mut()[start..start + TILE * 4]
-                    .chunks_exact_mut(4)
+                    .as_chunks_mut::<4>()
+                    .0
+                    .iter_mut()
                     .enumerate()
                 {
                     let p = tex.pixel(x0 + dx, y);
@@ -327,7 +331,7 @@ mod tests {
         let grid = &land[&(1, 0)].grid;
         let image = bank.compose(grid);
         assert_eq!(image.len(), 1920 * 1000 * 4);
-        assert!(image.chunks_exact(4).filter(|p| p[3] > 0).count() > 788 * 1600);
+        assert!(image.as_chunks::<4>().0.iter().filter(|p| p[3] > 0).count() > 788 * 1600);
         assert_ne!(
             bank.images[&(false, 'C')].rgba,
             bank.images[&(true, 'C')].rgba
