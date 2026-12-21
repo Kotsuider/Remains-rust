@@ -3,7 +3,7 @@ use quick_xml::{
     Reader,
     events::{BytesStart, Event},
 };
-use remains_data::Tile;
+use remains_data::{PlayerStats, Tile};
 use std::collections::HashMap;
 
 struct Form {
@@ -94,15 +94,64 @@ impl Form {
 
 #[derive(Default)]
 pub struct Materials {
+    pub player_stats: PlayerStats,
     pub(crate) textures: HashMap<(bool, char), String>,
     scenery: HashMap<String, HashMap<String, String>>,
     bases: HashMap<String, Form>,
     overlays: HashMap<String, Form>,
 }
 
+fn player_stats(xml: &str) -> Result<PlayerStats> {
+    fn value(node: &BytesStart<'_>, key: &str) -> Result<f64> {
+        let v: f64 = node
+            .try_get_attribute(key)?
+            .ok_or_else(|| format!("littlepip missing {key}"))?
+            .unescape_value()?
+            .parse()?;
+        if !v.is_finite() || v <= 0. {
+            return Err(format!("invalid littlepip {key}").into());
+        }
+        Ok(v)
+    }
+    let mut reader = Reader::from_str(xml);
+    let mut player = false;
+    let (mut size, mut movement, mut hp) = (None, None, None);
+    loop {
+        match reader.read_event()? {
+            Event::Start(n) if n.name().as_ref() == b"unit" => {
+                player = n
+                    .try_get_attribute("id")?
+                    .is_some_and(|a| a.value.as_ref() == b"littlepip");
+            }
+            Event::Empty(n) | Event::Start(n) if player => match n.name().as_ref() {
+                b"phis" => size = Some((value(&n, "sX")?, value(&n, "sY")?, value(&n, "massa")?)),
+                b"move" => movement = Some((value(&n, "speed")?, value(&n, "accel")?)),
+                b"comb" => hp = Some(value(&n, "hp")?),
+                _ => {}
+            },
+            Event::End(n) if player && n.name().as_ref() == b"unit" => break,
+            Event::Eof => return Err("missing unit littlepip".into()),
+            _ => {}
+        }
+    }
+    let (width, height, mass) = size.ok_or("missing littlepip phis")?;
+    let (speed, accel) = movement.ok_or("missing littlepip move")?;
+    Ok(PlayerStats {
+        width,
+        height,
+        mass,
+        speed,
+        accel,
+        hp: hp.ok_or("missing littlepip comb")?,
+    })
+}
+
 impl Materials {
     pub fn from_swf(bytes: &[u8]) -> Result<Self> {
-        Self::from_xml(super::abc::all_data(bytes)?)
+        let xml = super::abc::all_data(bytes)?;
+        let mut result = Self::from_xml(xml)?;
+        result.player_stats = player_stats(xml)?;
+        Ok(result)
     }
     // @as3 partial fe.loc.Form.setForms fe.loc.Form.Form | Base and modifier definitions. No destruction parameters.
     fn from_xml(xml: &str) -> Result<Self> {
@@ -266,6 +315,13 @@ impl Materials {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn player_data() {
+        let xml = "<all><unit id='npc'><move speed='99'/></unit><unit id='littlepip'><phis sX='50' sY='70' massa='50'/><move speed='7' accel='3.5'/><comb hp='40'/></unit></all>";
+        assert_eq!(player_stats(xml).unwrap(), PlayerStats::default());
+        assert!(player_stats(&xml.replace("3.5", "NaN")).is_err());
+        assert!(player_stats(&xml.replace("littlepip", "npc")).is_err());
+    }
     #[test]
     fn layers_and_mirrors() {
         let m=Materials::from_xml("<all><mat ed='1' id='C' back='A' phis='1' hp='200'/><mat ed='2' id='C'/><mat ed='3' id='А' vid='3' m='Б' stair='1'/><mat ed='3' id='Б' vid='1' stair='-1'/><mat ed='4' id='-' shelf='1'/></all>").unwrap();

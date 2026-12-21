@@ -41,7 +41,16 @@ impl Tile {
 }
 
 #[derive(Clone, Debug)]
-pub struct Grid(pub Box<[Tile; WIDTH * HEIGHT]>, pub RoomArt);
+pub struct Grid(pub Box<[Tile; WIDTH * HEIGHT]>, pub RoomArt, pub Vec<Shelf>);
+
+/// One-way support from a room object, in world coordinates.
+#[derive(Clone, Copy, Debug)]
+pub struct Shelf {
+    pub left: f64,
+    pub right: f64,
+    pub top: f64,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct RoomArt {
     pub wall: String,
@@ -66,6 +75,7 @@ impl Default for Grid {
         Self(
             Box::new([Tile::default(); WIDTH * HEIGHT]),
             RoomArt::default(),
+            Vec::new(),
         )
     }
 }
@@ -89,3 +99,27 @@ pub struct Room {
     pub grid: Grid,
 }
 pub type Land = std::collections::BTreeMap<Coord, Room>;
+
+/// Base values from AllData before equipment and Pers modifiers.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PlayerStats {
+    pub width: f64,
+    pub height: f64,
+    pub mass: f64,
+    pub speed: f64,
+    pub accel: f64,
+    pub hp: f64,
+}
+
+impl Default for PlayerStats {
+    fn default() -> Self {
+        Self {
+            width: 50.,
+            height: 70.,
+            mass: 50.,
+            speed: 7.,
+            accel: 3.5,
+            hp: 40.,
+        }
+    }
+}

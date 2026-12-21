@@ -7,6 +7,7 @@ struct Params {
     height: f32,
     options: vec4f,
     camera: vec4f,
+    platform: vec4f,
 }
 @group(0) @binding(0) var<uniform> u: Params;
 @group(0) @binding(1) var<storage, read> data: array<u32>;
@@ -120,6 +121,13 @@ fn scene(p:vec2f) -> vec3f {
 
     let light=(p-u.marker+vec2f(0.0,42.0))/vec2f(315.0,245.0);
     color*=vec3f(0.85,0.90,0.95)+vec3f(0.38,0.33,0.25)*exp(-dot(light,light));
+    let deck=p-u.platform.xy;
+    if u.platform.w>0.0 && all(deck>=vec2f(0.0)) && deck.x<u.platform.z && deck.y<13.0 {
+        let stripe=fract((deck.x+deck.y)/18.0)<0.5;
+        color=select(vec3f(0.12,0.15,0.16),vec3f(0.82,0.54,0.16),stripe);
+        if deck.y<2.0 {color=paper;}
+        if deck.y>9.0 {color=night;}
+    }
     if all(abs(p-u.marker)<vec2f(96.0,145.0)) {
         let shadow=player_sample(p-vec2f(5.0,6.0));
         if !opaque {color*=1.0-0.36*shadow.a;}
@@ -171,6 +179,8 @@ fn play_view(pos:vec2f) -> vec3f {
     let border = abs(m-vec2f(576.0,300.0))-vec2f(576.0,300.0);
     if all(border<vec2f(2.0)) {col=vec3f(0.22,0.38,0.4);}
     if all(m>=vec2f(0.0)) && all(m<vec2f(1152.0,600.0)) {col=map_color(m);}
+    let deck=m/0.6-u.platform.xy;
+    if u.platform.w>0.0 && all(deck>=vec2f(0.0)) && deck.x<u.platform.z && deck.y<10.0 {col=amber;}
     if all(border>vec2f(-12.0)) && all(border<vec2f(3.0)) && any(border>=vec2f(0.0)) {col=mint;}
     if text_pixel(p-vec2f(64.0,40.0),0u,4.0) {col=paper;}
     if text_pixel(p-vec2f(268.0,50.0),1u,2.0) {col=mint;}

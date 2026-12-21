@@ -26,25 +26,38 @@ use winit::{
 struct Controls {
     held: HashSet<KeyCode>,
     pressed: HashSet<KeyCode>,
+    tap_window: [u8; 2],
+    double_tap: bool,
 }
 
 impl Controls {
     fn key(&mut self, key: KeyCode, down: bool) {
+        let side = match key {
+            KeyCode::KeyA | KeyCode::ArrowLeft => Some(0),
+            KeyCode::KeyD | KeyCode::ArrowRight => Some(1),
+            _ => None,
+        };
         if down {
             if self.held.insert(key) {
                 self.pressed.insert(key);
+                self.double_tap |= side.is_some_and(|i| self.tap_window[i] > 0);
             }
-        } else {
-            self.held.remove(&key);
+        } else if self.held.remove(&key)
+            && let Some(i) = side
+        {
+            self.tap_window[i] = 5;
         }
     }
     fn consume(&mut self) -> Input {
         use KeyCode::*;
         let pressed = |k| self.held.contains(&k) || self.pressed.contains(&k);
         let active = |a, b| i8::from(pressed(a) || pressed(b));
+        let run = active(ShiftLeft, ShiftRight) != 0;
+        let double_tap = std::mem::take(&mut self.double_tap);
         let input = Input {
             horizontal: active(KeyD, ArrowRight) - active(KeyA, ArrowLeft),
-            run: active(ShiftLeft, ShiftRight) != 0,
+            dash: self.pressed.contains(&KeyX) || (run && double_tap),
+            run,
             up: !pressed(KeyZ)
                 && (active(KeyE, ArrowUp) != 0 || pressed(KeyW))
                 && active(KeyS, ArrowDown) == 0,
@@ -52,6 +65,7 @@ impl Controls {
             down: active(KeyS, ArrowDown) != 0,
             reset: self.pressed.contains(&KeyR),
         };
+        self.tap_window = self.tap_window.map(|n| n.saturating_sub(1));
         self.pressed.clear();
         input
     }
@@ -63,7 +77,7 @@ struct Scenario {
     start: Point,
 }
 
-const SCENARIOS: [Scenario; 4] = [
+const SCENARIOS: [Scenario; 8] = [
     Scenario {
         name: remains_import::ROOM,
         label: "F1 / TUTORIAL",
@@ -84,12 +98,43 @@ const SCENARIOS: [Scenario; 4] = [
         label: "F4 / LADDER",
         start: Point { x: 1420., y: 630. },
     },
+    Scenario {
+        name: "room_2_1",
+        label: "F7 / CRAWL / E + D",
+        start: Point { x: 610., y: 750. },
+    },
+    Scenario {
+        name: "room_4_1",
+        label: "F8 / SHORE / W + D",
+        start: Point { x: 660., y: 540. },
+    },
+    Scenario {
+        name: "room_4_1",
+        label: "F9 / LIFT",
+        start: Point { x: 460., y: 370. },
+    },
+    Scenario {
+        name: "room_0_0",
+        label: "F10 / FLIGHT / Z",
+        start: Point { x: 220., y: 585. },
+    },
 ];
+
+// A diagnostic platform above the pool, independent of room art.
+fn lift(tick: u64) -> remains_sim::Shelf {
+    let phase = std::f64::consts::TAU * tick.saturating_sub(8) as f64 / 120.;
+    let x = 460. + 130. * phase.sin();
+    remains_sim::Shelf {
+        left: x - 60.,
+        right: x + 60.,
+        top: 380. + 20. * (1. - phase.cos()),
+    }
+}
 
 struct App {
     land: remains_import::Land,
     textures: remains_import::Textures,
-    origins: [remains_import::Coord; 4],
+    origins: [remains_import::Coord; SCENARIOS.len()],
     room: remains_import::Coord,
     scenario: usize,
     display: Option<(Arc<Window>, Graphics)>,
@@ -121,10 +166,17 @@ impl App {
     }
 
     fn select(&mut self, index: usize) {
+        if self.scenario == 6 {
+            self.land.get_mut(&self.origins[6]).unwrap().grid.2.pop();
+        }
         self.room = self.origins[index];
         self.scenario = index;
         let case = &SCENARIOS[index];
-        self.world = World::at(case.start);
+        self.world = World::with_stats(case.start, self.world.stats());
+        self.world.pers_mut().able_fly = index == 7;
+        if index == 6 {
+            self.land.get_mut(&self.room).unwrap().grid.2.push(lift(0));
+        }
         self.pose = Default::default();
         self.clock = Clock::default();
         self.reset_time();
@@ -154,11 +206,23 @@ impl App {
             for _ in 0..self.clock.advance(now - self.last) {
                 let input = if self.smoke {
                     match self.scenario {
+                        7 => Input {
+                            jump: self.world.ticks == 2,
+                            up: self.world.ticks >= 3 && self.world.ticks < 17,
+                            ..Default::default()
+                        },
+                        4 | 5 if self.world.ticks >= 10 => Input {
+                            horizontal: 1,
+                            up: true,
+                            jump: self.scenario == 5,
+                            ..Default::default()
+                        },
                         0 if self.world.ticks >= 30 => Input {
                             horizontal: -1,
                             ..Default::default()
                         },
                         1 if self.world.ticks >= 8 => Input {
+                            up: true,
                             horizontal: 1,
                             ..Default::default()
                         },
@@ -175,6 +239,16 @@ impl App {
                     self.select(self.scenario);
                     break;
                 }
+                if self.scenario == 6 {
+                    *self
+                        .land
+                        .get_mut(&self.origins[6])
+                        .unwrap()
+                        .grid
+                        .2
+                        .last_mut()
+                        .unwrap() = lift(self.world.ticks + 1);
+                }
                 if self.world.tick_land(&self.land, &mut self.room, input) {
                     self.show_room();
                 } else {
@@ -190,12 +264,25 @@ impl App {
         };
         let t = (self.world.ticks as f64 + alpha) / HZ as f64;
         gpu.set_pose(&self.player, self.pose);
+        let platform = if self.scenario == 6 && self.room == self.origins[6] {
+            let from = lift(self.world.ticks.saturating_sub(1));
+            let to = lift(self.world.ticks);
+            [
+                (from.left + alpha * (to.left - from.left)) as f32,
+                (from.top + alpha * (to.top - from.top)) as f32,
+                120.,
+                1.,
+            ]
+        } else {
+            [0.; 4]
+        };
         match gpu.draw(
             self.world.sample(alpha),
             self.world.height() as f32,
             t as f32,
             !running,
             (&self.camera, alpha),
+            platform,
         ) {
             Ok(true) => self.frames += 1,
             Ok(false) => {
@@ -210,7 +297,9 @@ impl App {
         let elapsed = now - self.stats;
         if self.smoke
             && self.world.ticks
-                >= if self.scenario == 0 {
+                >= if self.scenario == 5 {
+                    62
+                } else if self.scenario == 0 {
                     72
                 } else {
                     u64::from(HZ)
@@ -220,7 +309,16 @@ impl App {
             use remains_sim::{Support, Water};
             let point = self.world.sample(1.);
             use remains_import::player::Clip;
-            let expected = [Clip::Trot, Clip::Up, Clip::Swim, Clip::Ladder][self.scenario];
+            let expected = [
+                Clip::Trot,
+                Clip::Up,
+                Clip::Swim,
+                Clip::Ladder,
+                Clip::Crawl,
+                Clip::Trot,
+                Clip::Stay,
+                Clip::Jump,
+            ][self.scenario];
             let ok = self.pose.clip == expected
                 && match self.scenario {
                     0 => {
@@ -234,6 +332,19 @@ impl App {
                     }
                     2 => self.world.water() == Water::Swimming,
                     3 => self.world.support() == Support::Ladder && point.x == 1415.,
+                    4 => self.world.height() == 35. && point.y == 720. && point.x > 660.,
+                    5 => {
+                        self.world.water() == Water::Dry
+                            && self.world.support() == Support::Solid
+                            && point.x > 720.
+                            && point.y == 400.
+                    }
+                    6 => {
+                        self.world.support() == Support::Shelf
+                            && point.x > 540.
+                            && (point.y - lift(self.world.ticks).top).abs() < 1e-6
+                    }
+                    7 => self.world.flying() && point.y < 585.,
                     _ => false,
                 };
             let report = format!(
@@ -338,14 +449,25 @@ impl ApplicationHandler for App {
                 ..
             } => match key {
                 KeyCode::Escape if state.is_pressed() => events.exit(),
-                KeyCode::F1 | KeyCode::F2 | KeyCode::F3 | KeyCode::F4
+                KeyCode::F1
+                | KeyCode::F2
+                | KeyCode::F3
+                | KeyCode::F4
+                | KeyCode::F7
+                | KeyCode::F8
+                | KeyCode::F9
+                | KeyCode::F10
                     if state.is_pressed() && !self.smoke =>
                 {
                     self.select(match key {
                         KeyCode::F1 => 0,
                         KeyCode::F2 => 1,
                         KeyCode::F3 => 2,
-                        _ => 3,
+                        KeyCode::F4 => 3,
+                        KeyCode::F7 => 4,
+                        KeyCode::F8 => 5,
+                        KeyCode::F9 => 6,
+                        _ => 7,
                     });
                 }
                 KeyCode::F6 if state.is_pressed() && !self.smoke => {
@@ -401,7 +523,7 @@ fn run(smoke: bool) -> Result<(), String> {
             root.display()
         )
     })?;
-    let mut origins = [(0, 0); 4];
+    let mut origins = [(0, 0); SCENARIOS.len()];
     for (index, case) in SCENARIOS.iter().enumerate() {
         origins[index] = land
             .iter()
@@ -429,7 +551,7 @@ fn run(smoke: bool) -> Result<(), String> {
         origins,
         scenario: 0,
         display: None,
-        world: World::at(SCENARIOS[0].start),
+        world: World::with_stats(SCENARIOS[0].start, materials.player_stats),
         clock: Clock::default(),
         controls: Controls::default(),
         last: Instant::now(),
@@ -480,6 +602,22 @@ fn main() {
 mod tests {
     use super::*;
     #[test]
+    fn dash_on_second_tap_within_five_ticks() {
+        for delay in [1, 4, 5, 8] {
+            let mut c = Controls::default();
+            c.key(KeyCode::ShiftLeft, true);
+            c.key(KeyCode::KeyD, true);
+            c.key(KeyCode::KeyD, false);
+            for _ in 0..delay {
+                assert!(!c.consume().dash);
+            }
+            c.key(KeyCode::KeyD, true);
+            c.key(KeyCode::KeyD, false);
+            assert_eq!(c.consume().dash, delay < 5);
+            assert!(!c.consume().dash);
+        }
+    }
+    #[test]
     fn brief_tap_reaches_one_tick_and_held_key_repeats() {
         let mut c = Controls::default();
         c.key(KeyCode::KeyA, true);
@@ -519,7 +657,7 @@ mod tests {
         }
         assert_eq!(w.height(), 35.);
         for _ in 0..18 {
-            w.tick(&grid, right);
+            w.tick(&grid, Input { up: true, ..right });
         }
         for _ in 0..8 {
             w.tick(&grid, Input::default());
@@ -584,9 +722,27 @@ mod tests {
         step(&mut water, 2, up, 55);
         assert_ne!(water.water(), Water::Swimming, "{:?}", water.sample(1.));
 
+        let mut shore = World::at(SCENARIOS[5].start);
+        step(&mut shore, 5, idle, 10);
+        step(
+            &mut shore,
+            5,
+            Input {
+                horizontal: 1,
+                up: true,
+                jump: true,
+                ..idle
+            },
+            52,
+        );
+        assert_eq!(shore.water(), Water::Dry);
+        assert_eq!(shore.support(), Support::Solid);
+        assert!(shore.sample(1.).x > 720.);
+        assert_eq!(shore.sample(1.).y, 400.);
         let mut slope = World::at(SCENARIOS[1].start);
         step(&mut slope, 1, idle, 8);
         let right = Input {
+            up: true,
             horizontal: 1,
             ..idle
         };

@@ -1,0 +1,9 @@
+[package]
+name = "remains-replay"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+remains-sim = { path = "../remains-sim" }
+remains-import = { path = "../remains-import" }
+remains-data = { path = "../remains-data" }

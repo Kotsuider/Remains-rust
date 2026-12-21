@@ -16,11 +16,14 @@ impl Pose {
         // Four ticks closed. Use a fixed interval until AIR random playback is available.
         self.blink = world.ticks >= 295 && (world.ticks - 295) % 150 < 4;
         let previous = *self;
+        let mut delta = world.displacement();
+        delta.x -= world.carry().x;
+        delta.y -= world.carry().y;
         self.advance(
             world.support(),
             world.water(),
             world.height() < 50.,
-            world.displacement(),
+            delta,
             world.velocity(),
         );
         if self.clip == Clip::Ladder && world.ladder_side() != 0 {

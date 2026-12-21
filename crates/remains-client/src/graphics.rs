@@ -123,7 +123,7 @@ impl Graphics {
         });
         let params = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("Frame data"),
-            size: 64,
+            size: 80,
             mapped_at_creation: false,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         });
@@ -235,6 +235,7 @@ impl Graphics {
         time: f32,
         paused: bool,
         view: (&crate::camera::Camera, f64),
+        platform: [f32; 4],
     ) -> Result<bool, String> {
         let frame = match self.surface.get_current_texture() {
             Ok(frame) => frame,
@@ -267,6 +268,10 @@ impl Graphics {
             y,
             scale,
             0.,
+            platform[0],
+            platform[1],
+            platform[2],
+            platform[3],
         ];
         self.queue
             .write_buffer(&self.params, 0, bytemuck::cast_slice(&data));

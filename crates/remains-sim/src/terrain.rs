@@ -1,9 +1,4 @@
-use super::{
-    ACCEL, Body, CELL, CROUCH, Grid, HALF_WIDTH, HEIGHT, Input, Point, SPEED, STANDING, Support,
-    WIDTH, Water, blocked,
-};
-
-const CLIMB_SPEED: f64 = SPEED * 0.75;
+use super::{Body, CELL, Grid, HEIGHT, Input, Point, Support, WIDTH, Water, blocked};
 
 // The centre of the feet determines contact, not the leading edge of the box.
 pub(super) fn slope_near(grid: &Grid, pos: Point, lo: f64, hi: f64) -> Option<f64> {
@@ -28,8 +23,8 @@ impl Body {
             if self.support != Support::Ladder {
                 self.support = Support::Air;
             }
-            if !blocked(grid, self.pos, STANDING) {
-                self.height = STANDING;
+            if !blocked(self.stats.width / 2., grid, self.pos, self.stats.height) {
+                self.height = self.stats.height;
             }
             Water::Swimming
         } else if self.height > CELL && wet(0.25) {
@@ -39,18 +34,48 @@ impl Body {
         };
     }
 
-    pub(super) fn follow_slope(&mut self, grid: &Grid, travel: f64) -> bool {
+    pub(super) fn follow_slope(&mut self, grid: &Grid, last_x: f64) -> bool {
         if self.support == Support::Air
             || self.speed.y < 0.
             || self.pass_shelf
-            || self.height == CROUCH
+            || self.height == self.stats.height / 2.
         {
             return false;
         }
         // A 45-degree incline moves the support by at most the distance travelled.
-        let reach = travel + 1e-7;
+        let dx = self.pos.x - last_x;
+        let reach = dx.abs() + 1e-7;
+        if self.support == Support::Slope {
+            // Unit.run advances along the old diagonal before checking its end.
+            let slope = grid.sample(last_x, self.pos.y).map_or(0, |t| t.slope);
+            if slope != 0 {
+                let next = Point {
+                    x: self.pos.x,
+                    y: self.pos.y - dx * f64::from(slope),
+                };
+                if blocked(self.stats.width / 2., grid, next, self.height) {
+                    self.pos.x = last_x;
+                    self.support = Support::Shelf;
+                } else {
+                    self.pos = next;
+                    self.speed.y = 0.;
+                    if grid.sample(next.x, next.y).is_none_or(|t| t.slope == 0) {
+                        self.support = Support::Shelf;
+                    }
+                }
+                return true;
+            }
+        }
+        if !self.up {
+            return false;
+        }
         if let Some(y) = slope_near(grid, self.pos, self.pos.y - reach, self.pos.y + reach)
-            && !blocked(grid, Point { y, ..self.pos }, self.height)
+            && !blocked(
+                self.stats.width / 2.,
+                grid,
+                Point { y, ..self.pos },
+                self.height,
+            )
         {
             self.pos.y = y;
             self.speed.y = 0.;
@@ -66,7 +91,7 @@ impl Body {
         if attached && input.jump && !input.up {
             self.support = Support::Air;
             self.jump_left = if input.horizontal != 0 { 8 } else { 0 };
-            self.speed.x = ACCEL * f64::from(input.horizontal);
+            self.speed.x = self.stats.accel * f64::from(input.horizontal);
             self.speed.y = 1.;
             return false;
         }
@@ -82,12 +107,12 @@ impl Body {
             return false;
         }
         let y = self.pos.y + if input.down { 2. } else { -1. };
-        // Accept a rail touched by either side of the body, then align once.
-        // When attached, never snap to a second ladder in an adjacent cell.
-        let offsets: &[f64] = if attached {
-            &[0.]
+        // Unit.checkStairs probes the centre. UnitPlayer retries beside
+        // the feet only when descending through a shelf.
+        let offsets: &[f64] = if input.down && self.support == Support::Shelf {
+            &[0., -20., 20.]
         } else {
-            &[0., -HALF_WIDTH + 0.01, HALF_WIDTH - 0.01]
+            &[0.]
         };
         for &offset in offsets {
             let x = self.pos.x + offset;
@@ -99,48 +124,54 @@ impl Body {
             }
             let left = (x / CELL).floor() * CELL;
             let x = if tile.stair < 0 {
-                left + HALF_WIDTH
+                left + self.stats.width / 2.
             } else {
-                left + CELL - HALF_WIDTH
+                left + CELL - self.stats.width / 2.
             };
-            if !(HALF_WIDTH..=WIDTH as f64 * CELL - HALF_WIDTH).contains(&x)
-                || blocked(grid, Point { x, ..self.pos }, STANDING)
+            if !(self.stats.width / 2.0..=WIDTH as f64 * CELL - self.stats.width / 2.).contains(&x)
+                || blocked(
+                    self.stats.width / 2.,
+                    grid,
+                    Point { x, ..self.pos },
+                    self.stats.height,
+                )
             {
                 continue;
             }
-            if !attached && (x - self.pos.x).abs() > HALF_WIDTH + CELL / 2. {
+            if !attached && (x - self.pos.x).abs() > self.stats.width / 2. + CELL / 2. {
                 continue;
             }
             // Avoid dragging the body through a wall during the snap.
             if blocked(
+                self.stats.width / 2.,
                 grid,
                 Point {
                     x: (self.pos.x + x) * 0.5,
                     ..self.pos
                 },
-                STANDING,
+                self.stats.height,
             ) {
                 continue;
             }
             self.pos.x = x;
             self.ladder_side = tile.stair;
             self.speed.x = 0.;
-            self.height = STANDING;
+            self.height = self.stats.height;
             self.walk = 0;
             self.jump_left = 0;
             self.drop_top = None;
             self.pass_shelf = true;
             self.support = Support::Ladder;
             self.speed.y = if input.down {
-                CLIMB_SPEED * if attached { 1.5 } else { 1. }
+                self.pers.walk(self.stats) * 0.75 * if attached { 1.5 } else { 1. }
             } else {
-                -CLIMB_SPEED
+                -self.pers.walk(self.stats) * 0.75
             };
             return true;
         }
         if attached {
             self.support = Support::Air;
-            self.speed.y = 1.;
+            self.speed.y = 0.;
         }
         false
     }
@@ -150,29 +181,13 @@ impl Body {
         if dy == 0. {
             return;
         }
-        let old = self.pos.y;
         self.move_y(grid, dy);
-        if self.support == Support::Solid {
-            return;
-        }
-        let y = self.pos.y;
-        if dy < 0.
-            && !grid
-                .sample(self.pos.x, y - 0.001)
-                .is_some_and(|t| t.stair != 0)
-        {
-            let top = ((old - 0.001) / CELL).floor() * CELL;
-            if top >= STANDING && !blocked(grid, Point { y: top, ..self.pos }, STANDING) {
-                self.pos.y = top;
-                self.support = Support::Shelf;
-                self.speed.y = 0.;
-                self.pass_shelf = false;
-                return;
-            }
-        }
-        if grid
-            .sample(self.pos.x, y - 0.001)
-            .is_some_and(|t| t.stair != 0)
+        // Detach on the next control tick, once the feet have cleared the rail.
+        if self.support != Support::Solid
+            && (dy < 0.
+                || grid
+                    .sample(self.pos.x, self.pos.y - 0.001)
+                    .is_some_and(|t| t.stair != 0))
         {
             self.support = Support::Ladder;
         }

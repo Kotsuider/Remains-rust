@@ -8,13 +8,13 @@ Remains Rust is an unofficial Rust port of ** FoE:Remains** for Windows x64. Its
 
 ## Roadmap
 
-**The next milestone** is to record movement in the original AIR game and compare falls, jumps and crouching tick by tick. Then check ladders, slopes and swimming.
+Twenty [AIR scenarios](Docs/port.md#запись-движения-air) check 2,900 movement ticks. The next step is to connect moving supports to room objects.
 
 ### Completed
 
 - [x] **0. Original game research.** Unpack and index the base game, trace the update loop and document the collision rules.
 - [x] **Data import.** Read 67 material definitions from `pfe.swf` and decode all 658 room templates from 29 XML files in both normal and mirrored orientations.
-- [x] **Simulation and client.** Run the simulation at 30 Hz with interpolated rendering. Test movement at different frame rates and provide four interactive scenarios across three rooms.
+- [x] **Simulation and client.** Run the simulation at 30 Hz with interpolated rendering. Test movement at different frame rates and provide eight interactive scenarios across four rooms.
 - [x] **Room transitions and textures.** Test open exits in all four directions and load foreground and background material textures from `texture.swf`.
 - [x] **Player.** Load nine `visualPlayer` clips for standing and crouching, trotting, running, moving uphill and downhill, crawling, jumping, climbing and swimming.
 - [x] **Scenery and camera.** Load background objects from `texture1.swf`, ladder, stair and water clips, room color presets and three camera modes.
@@ -23,8 +23,8 @@ Remains Rust is an unofficial Rust port of ** FoE:Remains** for Windows x64. Its
 
 ### In progress
 
-1. **Game data and reference recordings.** The importer reads room geometry. Next, import player parameters and build a replay tool that reports the first tick where Rust and AIR diverge.
-2. **Movement and collisions.** Walking, running, jumping, crouching, one-way platforms, ladders, slopes and swimming work in the prototype. Verify them against AIR and add moving platforms, dashing and flight.
+1. **Game data and references.** Base littlepip stats are imported. Run `./tools/trace-air.ps1 -Game C:\Remains` with Java and FFDec to compare movement. Pers models speed, encumbrance and flight eligibility.
+2. **Movement and collisions.** The client supports sprinting, dashing, jumping, crouching, ladders, slopes and swimming. Test moving platforms and flight in F9 and F10.
 3. **Graphics and audio.** Add material masks, sprite sheets, equipment layers and combat animations, weapon attachment points, aim tracking and sound. Cache converted assets locally.
 
 ### Planned
@@ -42,7 +42,7 @@ You need the base Windows Steam installation of Remains and a DirectX 12 capable
 
 1. Open **Releases** on GitHub and download `RemainsRust.exe` from a **Pre-release**. The adjacent `SHA256SUMS.txt` contains its checksum.
 2. In Steam, open the game's local files. Copy `RemainsRust.exe` next to `Remains.exe`. Keep both files.
-3. Launch `RemainsRust.exe`. Press **F2** and hold **D** to try the incline.
+3. Launch `RemainsRust.exe`. Press **F2** and hold **E + D** to try the incline.
 
 The client locates the installation from its own executable path. It reads `application.xml`, the SWF banks and `Rooms/rooms_begin.xml` directly. You can leave the original launcher and saves untouched. No separate extraction step, Java or FFDec is required.
 
@@ -52,10 +52,11 @@ The client locates the installation from its own executable path. It reads `appl
 | --- | --- |
 | A / D or ← / → | Move left / right |
 | Shift + A / D | Run on level ground |
+| X or Shift + double-tap A/D | Dash on the ground, with a 30-tick cooldown. |
 | W or ↑ | Climb a ladder, otherwise jump or swim up |
 | Z | Jump without grabbing a ladder, let go or jump off with A / D |
 | E | Climb or swim up |
-| S or ↓ | Crouch, climb down or dive |
+| S or ↓ | Crouch (E to stand), climb down or dive |
 | S + W | Drop through a one-way platform |
 | R | Reset to the current starting point |
 | F5 | Toggle between textures and the collision view |
@@ -65,9 +66,13 @@ The client locates the installation from its own executable path. It reads `appl
 | Scenario | Try this |
 | --- | --- |
 | **F1** · Tutorial | Hold A to enter `room_0_0` from `room_1_0`, then D to return. Hold S to walk right through the low tunnel. |
-| **F2** · Slopes | Walk up the incline to the right and back down to the left. |
+| **F2** · Slopes | Hold E + D to climb, then A to descend. D alone takes the lower path. |
 | **F3** · Water | Wait until the character is underwater. Hold E to surface, then S to dive. |
 | **F4** · Ladder | Hold W, ↑ or E to reach the landing. Release to stop or hold S to descend. |
+| **F7** · Crawlspace | Hold E + D to climb the ledge and crouch. Keep moving right. Use E + A from the other side. |
+| **F8** · Shore | Hold W + D to jump onto the right bank. E alone swims to the surface. |
+| **F9** · Platform | Land on the moving platform above the pool. Jump with Z or drop through with S + W. |
+| **F10** · Flight | Tap Z in midair to toggle flight. From the ground, jump first and release Z. Fly up with E, down with S and sideways with A or D. |
 
 The window title shows the current support, water state, frame rate and simulation tick. Losing focus pauses the simulation.
 
@@ -88,7 +93,7 @@ cargo +stable-x86_64-pc-windows-msvc rustc --release --locked -p remains-client 
 
 ### Test with a local installation
 
-Change the example path to your Steam library. The first command after setting the path runs all tests, including local room and movement checks. The last command opens a window, cycles through F1–F4 and exits. Exit code 0 means all four scenarios passed. Omit `--smoke-test` to play interactively without copying the executable.
+Change the example path to your Steam library. The first command after setting the path runs all tests, including local room and movement checks. The last command opens a window, cycles through F1–F4 and F7–F10 and exits. Exit code 0 means all eight scenarios passed. Omit `--smoke-test` to play interactively without copying the executable.
 
 ```powershell
 $env:REMAINS_GAME = 'C:\Program Files (x86)\Steam\steamapps\common\Remains'
@@ -110,6 +115,7 @@ Only a successful **push to main** publishes a GitHub pre-release. Each release 
 | [remains-data](crates/remains-data) | Shared tile and room types |
 | [remains-import](crates/remains-import) | SWF assets, material definitions, XML room decoding and player rasterization |
 | [remains-sim](crates/remains-sim) | Fixed-step simulation and tile collisions |
+| [remains-replay](crates/remains-replay) | Tick-by-tick comparison with AIR recordings |
 | [remains-client](crates/remains-client) | Window, input and GPU rendering with winit and wgpu |
 
 Russian development notes cover [the original engine](Docs/original.md), [architecture and milestones](Docs/port.md), [trade logic](Docs/trade-review.md) and [optional local extraction](Docs/extraction.md). Please keep game assets, decompiled files and saves out of contributions.

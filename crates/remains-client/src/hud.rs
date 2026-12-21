@@ -1,5 +1,6 @@
 // Columns of a small built-in 5x7 diagnostic font, bit 0 at the top.
 const GLYPHS: &[(u8, [u8; 5])] = &[
+    (b'+', [8, 8, 62, 8, 8]),
     (b'A', [126, 9, 9, 9, 126]),
     (b'B', [127, 73, 73, 73, 54]),
     (b'C', [62, 65, 65, 65, 34]),
@@ -63,10 +64,10 @@ pub fn scene_data(grid: &remains_import::Grid, label: &str) -> Vec<u32> {
     for text in [
         "REMAINS",
         label,
-        "AD MOVE  SHIFT RUN  W UP/JUMP  Z JUMP  S DOWN  SPACE PAUSE  R",
+        "AD MOVE SHIFT RUN X DASH W UP/JUMP Z JUMP S DOWN SPACE PAUSE R",
         "LIVE / 30 HZ",
         "PAUSED      ",
-        "F1-F4   F5 MAP   F6 ZOOM",
+        "F1-F4 F7-F10  F5 MAP F6 ZOOM",
     ] {
         let start = data.len();
         for byte in text.bytes() {

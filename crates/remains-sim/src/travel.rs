@@ -1,5 +1,5 @@
 //! Static room exits, following Land.gotoLoc and Location.collisionUnit.
-use super::{Body, CELL, HALF_WIDTH, HEIGHT, Input, Point, SPEED, Support, WIDTH, World};
+use super::{Body, CELL, HEIGHT, Input, Point, Support, WIDTH, World};
 use remains_data::{Coord, Grid, Land};
 
 #[derive(Clone, Copy)]
@@ -29,20 +29,20 @@ impl Body {
 }
 
 impl Exit {
-    fn destination(&self, (x, y): Coord, height: f64) -> Option<(Coord, Point)> {
+    fn destination(&self, (x, y): Coord, half_width: f64, height: f64) -> Option<(Coord, Point)> {
         let (px, py) = (self.origin.x, self.origin.y);
         Some(match self.side {
             Side::Left => (
                 (x.checked_sub(1)?, y),
                 Point {
-                    x: WIDTH as f64 * CELL - HALF_WIDTH - 9.,
+                    x: WIDTH as f64 * CELL - half_width - 9.,
                     y: py - 1.,
                 },
             ),
             Side::Right => (
                 (x.checked_add(1)?, y),
                 Point {
-                    x: HALF_WIDTH + 9.,
+                    x: half_width + 9.,
                     y: py - 1.,
                 },
             ),
@@ -67,8 +67,8 @@ impl Exit {
 // The original probes the destination with a box four pixels narrower than the body.
 // It tests the entire physical cell, even for a partial tile.
 // @as3 partial fe.loc.Location.collisionUnit | Destination probe for static exits only.
-fn entry_clear(grid: &Grid, p: Point, height: f64) -> bool {
-    let radius = HALF_WIDTH - 2.;
+fn entry_clear(half_width: f64, grid: &Grid, p: Point, height: f64) -> bool {
+    let radius = half_width - 2.;
     let left = ((p.x - radius) / CELL).floor() as usize;
     let right = ((p.x + radius) / CELL).floor() as usize;
     let top = ((p.y - height) / CELL).floor() as usize;
@@ -88,18 +88,22 @@ impl World {
         let Some(exit) = self.body.exit.take() else {
             return false;
         };
-        let Some((key, pos)) = exit.destination(*current, self.body.height) else {
+        let Some((key, pos)) =
+            exit.destination(*current, self.body.stats.width / 2., self.body.height)
+        else {
             return false;
         };
         let Some(target) = land.get(&key) else {
             return false;
         };
         let grid = &target.grid;
-        if !entry_clear(grid, pos, self.body.height) {
+        if !entry_clear(self.body.stats.width / 2., grid, pos, self.body.height) {
             return false;
         }
         let b = &mut self.body;
         b.pos = pos;
+        b.platform = None;
+        b.carry = Point::default();
         b.speed = exit.speed;
         b.support = Support::Air;
         b.pass_shelf = false;
@@ -110,6 +114,7 @@ impl World {
                     .sample(pos.x + dx, pos.y - 1.)
                     .is_some_and(|t| t.stair != 0 && t.phis == 0)
                     && entry_clear(
+                        b.stats.width / 2.,
                         grid,
                         Point {
                             x: pos.x + dx,
@@ -125,8 +130,12 @@ impl World {
             }
         }
         if matches!(exit.side, Side::Up) && b.support != Support::Ladder {
-            b.speed.y = -15.;
-            b.speed.x = if b.walk < 0 { -SPEED } else { SPEED };
+            b.speed.y = -super::JUMP_SPEED;
+            b.speed.x = if b.walk < 0 {
+                -b.stats.speed
+            } else {
+                b.stats.speed
+            };
         }
         b.check_water(grid);
         self.prev = b.pos;
