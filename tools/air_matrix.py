@@ -4,10 +4,12 @@ import sys
 
 from lower_level_one import sources, SCRIPTS, ROOT, inventory
 
-L2 = '--level2' in sys.argv
-COUNT = 191 if L2 else 461
-DIR = ROOT/('extracted/matrix2' if L2 else 'extracted/matrix')
-CASES = ROOT/('tools/air_cases2.txt' if L2 else 'tools/air_cases.txt')
+LEVEL = 3 if '--level3' in sys.argv else 2 if '--level2' in sys.argv else 1
+MULTI = LEVEL > 1
+COUNT = {1:461, 2:191, 3:104}[LEVEL]
+suffix = str(LEVEL) if MULTI else ''
+DIR = ROOT/f'extracted/matrix{suffix}'
+CASES = ROOT/f'tools/air_cases{suffix}.txt'
 FLASH = dict(MovieClip="flash.display.MovieClip", Sprite="flash.display.Sprite", TextField="flash.text.TextField", Point="flash.geom.Point", Rectangle="flash.geom.Rectangle")
 FLASH.update(visualPlayer="visualPlayer",visCurArrow="visCurArrow")
 FLASH["Bitmap"]="flash.display.Bitmap"
@@ -78,7 +80,7 @@ def build():
             overrides[name] = case
     records=[]
     details=[]
-    for block,full,owner,p in sources(2 if L2 else 1, include_manual=True):
+    for block,full,owner,p in sources(LEVEL, include_manual=True):
         key=owner+'.'+p.name
         body=src[owner].splitlines()[lines[full]-1:]
         text=' '.join(s.strip() for s in body[1:body.index('      }')+1])
@@ -95,12 +97,12 @@ def build():
             if member not in fields:fields.append(member)
         observe=','.join(['me.'+s for s in fields[:5]]) or 'ret'
         params=','.join(args)
-        if not L2: init,params,observe=preset(owner,p.name,params,observe,text)
+        if not MULTI: init,params,observe=preset(owner,p.name,params,observe,text)
         if key in overrides:
             init,params,observe=overrides.pop(key)
             init=init.replace("$W",WORLD).replace("$P",POS).replace("$V",VIS).replace("$G",GRID)
             init=re.sub(r'~(\w+)',lambda m:clips(text,m[1]),init)
-        if L2:
+        if MULTI:
             init=init.replace("$L","me.loc=+Location;me.loc.otstoy=+Tile;me.loc.otstoy.visi=1")
             if p.name=="setLevel" and not init:
                 init=WORLD+";w.game=+Game;w.game.globalDif=2;me.level=0;me.currentWeapon=+Weapon"
@@ -116,8 +118,10 @@ def build():
                     init+=";me.blitRect=+Rectangle;me.blitPoint=+Point;me.visData=bitmap;me.blitData=bitmap;me.blitX=5;me.blitY=4"
                 observe="me.animState,a.f"
         head='me='+('@' if p.static else '+')+paths[owner]
-        if L2 and p.name == owner:
+        if MULTI and p.name == owner:
             head = "me=@" + paths[owner]
+        if LEVEL == 3 and not p.static and p.name != owner and owner in ("Pers","Grafon"):
+            head = WORLD+";w.game=+Game;D=@AllData;D.d=<all/>;graphFixture=true;g=@Grafon;g.texUrl=[];"+head
         row='|'.join([key,head+(';' if init else '')+init,params,observe])
         row=re.sub(r"(?<=[=,|])([+@])(\w+)(?=[;,|])",lambda m:m[1]+paths[m[2]],row)
         records.append(row)
@@ -134,8 +138,16 @@ def validate_inventory(keys):
         table = (src / folder / "mod.rs").read_text(encoding="utf8")
         return {f"{c}.{m}" for c, m in re.findall(r'\("(\w+)", "(\w+)"\)\s*=>', table)}
 
-    if L2:
-        if len(keys) != COUNT or keys != {owner+'.'+p.name for _,_,owner,p in sources(2, True)}:
+    if LEVEL == 3:
+        if len(keys) != COUNT or keys != dispatch("level_three") or keys != {
+            owner + "." + p.name for _, _, owner, p in sources(LEVEL, True)
+        }:
+            raise ValueError("Invalid level 3 inventory")
+        if "compare" in sys.argv and "--reference" in sys.argv and keys != dispatch("native/stage_three"):
+            raise ValueError("Level 3 native dispatch mismatch")
+        return
+    if MULTI:
+        if len(keys) != COUNT or keys != {owner+'.'+p.name for _,_,owner,p in sources(LEVEL, True)}:
             raise ValueError("Invalid level 2 inventory")
         manual = keys & dispatch("native")
         if len(manual) != 5:
@@ -172,7 +184,7 @@ def compare():
     validate_inventory(set(keys))
     calls = [line[5:] for line in air_log if line.startswith("CALL ")]
     errors = []
-    if L2 and "--reference" in sys.argv:
+    if MULTI and "--reference" in sys.argv:
         ref_log, reference = read(DIR / "reference.log", "R")
         if list(reference) != keys or ref_log.count(f"AVM2 {COUNT}") != 1:
             errors.append("Incomplete reference capture")
@@ -186,7 +198,7 @@ def compare():
     for log in (air_log, rust_log):
         files = [line for line in log if line.startswith("FILE ")]
         size = (DIR / "air/sample.txt").stat().st_size
-        if files != [f"FILE sample.txt {size}"] * (0 if L2 else 2):
+        if files != [f"FILE sample.txt {size}"] * (0 if MULTI else 2):
             errors.append(f"Unexpected file completions {files}")
         errors.extend(line for line in log if re.match(r"^(\w*Error[: ]|ERROR)", line))
 
@@ -219,8 +231,8 @@ def compare():
         raise SystemExit("\n".join(errors[:20]))
     print(f"{COUNT}/{COUNT} AIR cases matched Rust")
     if "--docs" in sys.argv:
-        if L2 and "--reference" not in sys.argv:
-            raise SystemExit("Level 2 report requires --reference")
+        if MULTI and "--reference" not in sys.argv:
+            raise SystemExit("Multi-build report requires --reference")
         write_report(rows)
 
 
@@ -233,9 +245,9 @@ def write_report(rows):
              "Для объектов без выбранных полей проверяется имя класса. "
              "Пустое тело означает, что в AS3 метод не содержит инструкций исходного кода. "
              "Для undefined проверено завершение вызова, дополнительные эффекты не подтверждены.", ""]
-    if L2:
-        lines[:3] = ["# Уровень 2 · сравнение с AIR", "", "[Сценарии](../tools/air_cases2.txt) · [План](level-2.md) · [Методика и ограничения](level-2-results.md)"]
-    if L2:
+    if MULTI:
+        lines[:3] = [f"# Уровень {LEVEL} · сравнение с AIR", "", f"[Сценарии](../tools/air_cases{LEVEL}.txt) · [План](level-{LEVEL}.md) · [Методика и ограничения](level-{LEVEL}-results.md)"]
+    if MULTI:
         lines[4] = ("Одна строка соответствует одному совпавшему сценарию AIR, основного Rust-кода и эталонной сборки. "
                     "Поле `me` обозначает получателя, `ret` — результат вызова. "
                     "Значения в последнем столбце следуют порядку полей. Строки имеют префикс `s:`, "
@@ -246,8 +258,8 @@ def write_report(rows):
     last = None
     for block, key, obs, status in sorted(rows):
         if block != last:
-            lines += [f"## Блок {2 if L2 else 1}.{block:02}", "", "| Метод | Наблюдения |", "|---|---|"]
-            if L2:
+            lines += [f"## Блок {LEVEL}.{block:02}", "", "| Метод | Наблюдения |", "|---|---|"]
+            if MULTI:
                 lines[-2:] = ["| Метод | Наблюдения | Результат |", "|---|---|---|"]
             last = block
         label = {"empty":"пустое тело", "undefined":"undefined", "null":"null"}.get(status,obs)
@@ -255,14 +267,14 @@ def write_report(rows):
             label = "d1 = d2 в интервале измерения"
         elif key.endswith(".selectHandler"):
             label = "имя файла и число прочитанных байтов"
-        if L2:
+        if MULTI:
             value = values[key].replace("|", " · ")
             lines.append(f"| `{key}` | `{obs}` | `{value}` |")
         else:
             lines.append(f"| {key} | {label} |")
         if not any(b == block and k > key for b, k, _, _ in rows):
             lines.append("")
-    (ROOT/("Docs/level-2-air.md" if L2 else "Docs/level-1-air.md")).write_bytes(("\n".join(lines)).encode())
+    (ROOT/f"Docs/level-{LEVEL}-air.md").write_bytes(("\n".join(lines)).encode())
 
 
 if __name__ == "__main__":

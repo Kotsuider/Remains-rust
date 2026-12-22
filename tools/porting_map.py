@@ -4,9 +4,11 @@ from collections import Counter, defaultdict
 from pathlib import Path
 if __package__:
     from .level_one import plan
+    from .level_three import plan as plan_three
     from .level_two import plan as plan_two
 else:
     from level_one import plan
+    from level_three import plan as plan_three
     from level_two import plan as plan_two
 import re
 
@@ -17,7 +19,6 @@ STATES = {"generated": "Сгенерировано", "partial": "Частичн�
 STATE_RANK = {"partial": 0, "generated": 1, "ported": 2, "verified": 3}
 NEXT = {
     "fe.unit.Unit.getXmlParam": "Параметры тела и скорости из данных персонажа",
-    "fe.unit.UnitPlayer.setWeaponPos": "Точка крепления оружия",
     "fe.unit.UnitPlayer.changeArmor": "Выбор слоёв экипировки",
     "fe.loc.Location.setObjects": "Объекты и триггеры комнаты",
 }
@@ -217,6 +218,60 @@ def write_layers(classes, methods, states):
     return levels, "\n".join(out)
 
 
+def metrics(levels, mapped, states):
+    """Count distinct AS3 keys. A partial client hit stays partial even if another port exists."""
+    hits = {}
+    for row in OUTPUT.with_name("client-hits.txt").read_text(encoding="utf8").splitlines():
+        status, *keys = row.split()
+        for key in keys:
+            if not any(s == status for s, _, _ in mapped.get(key, [])):
+                raise ValueError(f"Stale integration record {key}, rerun tools/client_hits.py")
+            if key not in hits or STATE_RANK[status] > STATE_RANK[hits[key]]:
+                hits[key] = status
+
+    out = ["# Перенос логики и вызовы в клиенте", "",
+           "[Карта кода](porting-map.md) · [Иерархия](porting-levels.md) · [Запись запуска](client-hits.txt)", "",
+           "Каждый метод AS3 учитывается один раз в каждом столбце. Основной код имеет отметку "
+           "`ported` или `verified`. Столбец AIR учитывает только индивидуальные строки опубликованных "
+           "отчётов, включая null и завершение без результата. Прочерк означает отсутствие такого отчёта. "
+           "Проверки полей уровня 0 и отдельные тесты вне матрицы сюда не входят.", "",
+           "Два последних столбца показывают вход в функции Rust во время запуска клиента и девяти сценариев "
+           "F1–F4, F7–F11. Разделение определяется отметкой вызванной функции. Если одна функция реализует "
+           "несколько методов AS3, учитываются все её отметки. Вызов не подтверждает прохождение каждой ветки. "
+           "Ноль означает отсутствие наблюдений в этом запуске.", "",
+           "| Уровень | Методов | Основной код | Только перевод | Только часть | AIR | Вызван основной код | Вызвана только часть |",
+           "|---|---:|---:|---:|---:|---:|---:|---:|"]
+    reports = 0
+    for level in sorted(set(levels.values())):
+        keys = [k for k in levels if levels[k] == level]
+        code = Counter(states.get(k) for k in keys)
+        used = Counter(hits.get(k) for k in keys)
+        report = OUTPUT.with_name(f"level-{level}-air.md")
+        air = "—"
+        if report.exists():
+            names = re.findall(r"^\| `?(\w+\.\w+)`? \|", report.read_text(encoding="utf8"), re.M)
+            available = {".".join(k.split(".")[-2:]) for k in keys}
+            if not names or len(set(names)) != len(names) or not set(names) <= available:
+                raise ValueError(f"Check AIR inventory in {report}")
+            reports += len(names)
+            air = f"[{len(names)}]({report.name})"
+        out.append(f"| {level} | {len(keys)} | {code['ported']+code['verified']} | "
+                   f"{code['generated']} | {code['partial']} | {air} | "
+                   f"{used['ported']+used['verified']+used['generated']} | {used['partial']} |")
+    code = Counter(states.values())
+    used = Counter(hits.values())
+    out.append(f"| **Всего** | {len(levels)} | {code['ported']+code['verified']} | "
+               f"{code['generated']} | {code['partial']} | {reports} | "
+               f"{used['ported']+used['verified']+used['generated']} | {used['partial']} |")
+    out += ["", "## Как обновить", "",
+            "Запустите `python tools/client_hits.py C:\\Remains`, затем `python tools/porting_map.py`. "
+            "Скрипт собирает временную копию клиента с отметками входа в функции. "
+            "Завершите остальные команды Cargo перед запуском, поскольку сборки используют общий каталог target. "
+            "Список обновляется после успешного прохождения всех девяти сцен. "
+            "Журнал остаётся в `target/integration.log`. Для новой сверки AIR обновите отчёт нужного уровня отдельно.", ""]
+    return "\n".join(out)
+
+
 def generate():
     classes, methods = inventory()
     if missing := NEXT.keys() - methods.keys():
@@ -228,6 +283,7 @@ def generate():
     levels, layers = write_layers(classes, methods, states)
     out = [
         "# Карта переноса AS3 → Rust", "",
+        "[Метрики переноса и интеграции](metrics.md) · "
         "[Порядок переноса по уровням и прямые вызовы](porting-levels.md)", "",
         "Включены классы пакета `fe` и `visualPlayer` из базового `pfe.swf`. "
         "Сгенерированные клипы `pfe_fla`, Flash UI, DLC и вариант pfe60 вне реестра. "
@@ -254,7 +310,7 @@ def generate():
     out.extend(["", "## Обновление", "",
         "Над функцией Rust поставьте строку вида "
         "`// @as3 partial fe.unit.Unit.run | Player motion only.` "
-        "Имена методов разделяются пробелами. Допустимы `partial`, `ported`, `verified`. Статус `generated` выставляет генератор уровней 1 и 2. "
+        "Имена методов разделяются пробелами. Допустимы `partial`, `ported`, `verified`. Статус `generated` выставляет генератор уровней 1–3. "
         "Для `verified` укажите проверку в комментарии. Перенесённые задачи удалите из NEXT в генераторе.",
         "", "После `cargo fmt` запустите `python tools/porting_map.py`. "
         "Опция `--check` проверяет актуальность без записи. Требуются Python 3.9+ и "
@@ -276,7 +332,9 @@ def generate():
         out.extend(["", "</details>", ""])
     return {OUTPUT: "\n".join(out), OUTPUT.with_name("porting-levels.md"): layers,
             OUTPUT.with_name("level-1.md"): plan(levels, states),
-            OUTPUT.with_name("level-2.md"): plan_two(levels, states)}
+            OUTPUT.with_name("level-2.md"): plan_two(levels, states),
+            OUTPUT.with_name("level-3.md"): plan_three(levels, states),
+            OUTPUT.with_name("metrics.md"): metrics(levels, mapped, states)}
 
 
 if __name__ == "__main__":

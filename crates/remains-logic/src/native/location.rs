@@ -14,6 +14,7 @@ const GRENADE_SLOTS: [&str; 10] = ["0", "1", "2", "3", "4", "5", "6", "7", "8", 
 /// Mirrors `Location.collisionUnit` directly over `remains_data::Grid` without
 /// allocating a `Runtime` or tile objects. `remains_data::CELL` equals `Tile.tileX`/`tileY`.
 #[inline]
+// @as3 ported fe.loc.Location.collisionUnit | Typed collision grid used by room transitions.
 pub fn collision_unit_grid(
     grid: &remains_data::Grid,
     x: f64,

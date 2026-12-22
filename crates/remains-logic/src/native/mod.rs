@@ -22,6 +22,8 @@ mod player;
 mod projectiles;
 mod resources;
 mod robots;
+#[cfg(not(feature = "level-three-reference"))]
+mod stage_three;
 #[cfg(not(feature = "level-two-reference"))]
 mod stage_two;
 mod stats;
@@ -30,11 +32,17 @@ mod units;
 mod weapons;
 mod world;
 
+pub use base::color_filter;
 pub use location::collision_unit_grid;
 
 /// Dispatch table for rewritten level-one methods: `(class_name, method_name) -> (fn, is_static)`.
 pub(crate) fn lookup(name: &str, method: &str) -> Option<(Method, bool)> {
+    #[cfg(not(feature = "level-three-reference"))]
+    if let Some(method) = stage_three::lookup(name, method) {
+        return Some(method);
+    }
     match (name, method) {
+        ("Location", "colorFilter") => Some((base::transform, false)),
         ("Tile", "hole") => Some((base::hole, false)),
         ("Tile", "getMaxY") => Some((base::surface_y, false)),
         ("Tile", "inForm") => Some((base::in_form, false)),

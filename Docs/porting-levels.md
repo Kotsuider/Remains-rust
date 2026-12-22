@@ -13,7 +13,7 @@
 | [0](#level-0) | 32 | 32 | 0 |
 | [1](#level-1) | 525 | 525 | 0 |
 | [2](#level-2) | 191 | 191 | 0 |
-| [3](#level-3) | 104 | 4 | 1 |
+| [3](#level-3) | 104 | 104 | 0 |
 | [4](#level-4) | 69 | 1 | 1 |
 | [5](#level-5) | 107 | 1 | 0 |
 | [6](#level-6) | 122 | 5 | 0 |
@@ -834,110 +834,110 @@
 
 | Метод AS3 | Статус | Прямые зависимости |
 |---|---|---|
-| `fe.MainMenu.funNewGame` L184 | — | `fe.MainMenu.mainLoadOff` (1), `fe.MainMenu.mainNewOn` (2) |
-| `fe.Obj.err` L239 | — | `fe.loc.Location.remObj` (2) |
-| `fe.Pt.err` L56 | — | `fe.loc.Location.remObj` (2) |
-| `fe.Res.txt` L55 | — | `fe.Res.addKeys` (2) |
-| `fe.Snd.load` L422 | — | `fe.Snd.updateMusicVol` (2) |
-| `fe.graph.Emitter.init` L129 | — | `fe.graph.Emitter.Emitter` (2) |
-| `fe.graph.Grafon.Grafon` L155 | — | `fe.graph.GrLoader.GrLoader` (0), `fe.graph.Grafon.createCursors` (2) |
-| `fe.graph.Grafon.checkLoaded` L235 | — | `fe.graph.Material.Material` (2) |
-| `fe.graph.Part.initBlit` L80 | — | `fe.graph.Grafon.getSpriteList` (2), `fe.graph.Part.blit` (1) |
-| `fe.graph.Part.setNull` L66 | — | `fe.loc.Location.remObj` (2) |
-| `fe.inter.Appear.setColor` L388 | — | `fe.inter.Appear.colorToTransform` (2) |
-| `fe.inter.Appear.setTransforms` L229 | Частично | `fe.inter.Appear.colorToTransform` (2) |
-| `fe.inter.GUI.messText` L1659 | — | `fe.Res.messText` (2) |
-| `fe.inter.GUI.showPortCel` L1533 | — | `fe.inter.Camera.setKoord` (1), `fe.unit.UnitPlayer.checkPort` (2) |
-| `fe.inter.PipBuck.setRPanel` L500 | — | `fe.inter.PipBuck.ritem1` (2), `fe.inter.PipBuck.ritem2` (2), `fe.inter.PipBuck.ritem3` (1) |
-| `fe.inter.PipPage.setStatus` L912 | — | `fe.inter.PipPage.setButtons` (1), `fe.inter.PipPage.setSigns` (1), `fe.inter.PipPage.setStatItems` (2), `fe.inter.PipPage.setSubPages` (1) |
-| `fe.inter.PipPage.statScroll` L1639 | — | `fe.inter.PipPage.setStatItems` (2) |
-| `fe.inter.PipPageOpt.optScroll` L524 | — | `fe.Snd.ps` (1), `fe.Snd.updateMusicVol` (2) |
-| `fe.inter.PipPageOpt.unshowSetKey` L463 | — | `fe.inter.PipPage.setStatItems` (2) |
-| `fe.inter.SatsCel.remove` L45 | — | `fe.Obj.remVisual` (2) |
-| `fe.loc.Box.setDoor` L679 | — | `fe.loc.Box.setVisState` (2) |
-| `fe.loc.CheckPoint.remVisual` L158 | — | `fe.Obj.remVisual` (2) |
-| `fe.loc.Game.getScript` L739 | — | `fe.serv.Script.Script` (2) |
-| `fe.loc.Land.artStep` L1505 | — | `fe.loc.Land.artBabah` (2) |
-| `fe.loc.Location.buildLoc` L349 | Частично | `fe.graph.BackObj.BackObj` (2), `fe.loc.Location.addEnSpawn` (1), `fe.loc.Location.colorFilter` (1), `fe.loc.Tile.Tile` (0) |
-| `fe.loc.Location.createHealBonus` L3038 | — | `fe.Pt.addVisual` (1), `fe.loc.Bonus.Bonus` (2), `fe.loc.Location.addObj` (2) |
+| `fe.MainMenu.funNewGame` L184 | Перенесено | `fe.MainMenu.mainLoadOff` (1), `fe.MainMenu.mainNewOn` (2) |
+| `fe.Obj.err` L239 | Перенесено | `fe.loc.Location.remObj` (2) |
+| `fe.Pt.err` L56 | Перенесено | `fe.loc.Location.remObj` (2) |
+| `fe.Res.txt` L55 | Перенесено | `fe.Res.addKeys` (2) |
+| `fe.Snd.load` L422 | Перенесено | `fe.Snd.updateMusicVol` (2) |
+| `fe.graph.Emitter.init` L129 | Перенесено | `fe.graph.Emitter.Emitter` (2) |
+| `fe.graph.Grafon.Grafon` L155 | Перенесено | `fe.graph.GrLoader.GrLoader` (0), `fe.graph.Grafon.createCursors` (2) |
+| `fe.graph.Grafon.checkLoaded` L235 | Перенесено | `fe.graph.Material.Material` (2) |
+| `fe.graph.Part.initBlit` L80 | Перенесено | `fe.graph.Grafon.getSpriteList` (2), `fe.graph.Part.blit` (1) |
+| `fe.graph.Part.setNull` L66 | Перенесено | `fe.loc.Location.remObj` (2) |
+| `fe.inter.Appear.setColor` L388 | Перенесено | `fe.inter.Appear.colorToTransform` (2) |
+| `fe.inter.Appear.setTransforms` L229 | Перенесено | `fe.inter.Appear.colorToTransform` (2) |
+| `fe.inter.GUI.messText` L1659 | Перенесено | `fe.Res.messText` (2) |
+| `fe.inter.GUI.showPortCel` L1533 | Перенесено | `fe.inter.Camera.setKoord` (1), `fe.unit.UnitPlayer.checkPort` (2) |
+| `fe.inter.PipBuck.setRPanel` L500 | Перенесено | `fe.inter.PipBuck.ritem1` (2), `fe.inter.PipBuck.ritem2` (2), `fe.inter.PipBuck.ritem3` (1) |
+| `fe.inter.PipPage.setStatus` L912 | Перенесено | `fe.inter.PipPage.setButtons` (1), `fe.inter.PipPage.setSigns` (1), `fe.inter.PipPage.setStatItems` (2), `fe.inter.PipPage.setSubPages` (1) |
+| `fe.inter.PipPage.statScroll` L1639 | Перенесено | `fe.inter.PipPage.setStatItems` (2) |
+| `fe.inter.PipPageOpt.optScroll` L524 | Перенесено | `fe.Snd.ps` (1), `fe.Snd.updateMusicVol` (2) |
+| `fe.inter.PipPageOpt.unshowSetKey` L463 | Перенесено | `fe.inter.PipPage.setStatItems` (2) |
+| `fe.inter.SatsCel.remove` L45 | Перенесено | `fe.Obj.remVisual` (2) |
+| `fe.loc.Box.setDoor` L679 | Перенесено | `fe.loc.Box.setVisState` (2) |
+| `fe.loc.CheckPoint.remVisual` L158 | Перенесено | `fe.Obj.remVisual` (2) |
+| `fe.loc.Game.getScript` L739 | Перенесено | `fe.serv.Script.Script` (2) |
+| `fe.loc.Land.artStep` L1505 | Перенесено | `fe.loc.Land.artBabah` (2) |
+| `fe.loc.Location.buildLoc` L349 | Перенесено | `fe.graph.BackObj.BackObj` (2), `fe.loc.Location.addEnSpawn` (1), `fe.loc.Location.colorFilter` (1), `fe.loc.Tile.Tile` (0) |
+| `fe.loc.Location.createHealBonus` L3038 | Перенесено | `fe.Pt.addVisual` (1), `fe.loc.Bonus.Bonus` (2), `fe.loc.Location.addObj` (2) |
 | `fe.loc.Location.lightAll` L3093 | Перенесено | `fe.loc.Location.lighting` (2) |
-| `fe.loc.Location.recalcWater` L2606 | — | `fe.graph.Grafon.drawWater` (2), `fe.loc.Location.getTile` (1) |
-| `fe.loc.Trap.die` L175 | — | `fe.loc.Location.remObj` (2) |
-| `fe.loc.Trap.remVisual` L138 | — | `fe.Obj.remVisual` (2) |
-| `fe.serv.Interact.move` L1818 | — | `fe.Obj.bindMove` (1), `fe.serv.Interact.sound` (2) |
-| `fe.serv.NPC.init` L110 | — | `fe.serv.NPC.refresh` (2), `fe.serv.NPC.trig` (1) |
-| `fe.unit.Coord.step` L57 | — | `fe.loc.Location.allAct` (2), `fe.unit.Coord.rndOpened` (1) |
-| `fe.unit.Effect.checkT` L222 | — | `fe.unit.Unit.setEffParams` (2) |
-| `fe.unit.Mine.save` L237 | — | `fe.unit.Unit.save` (2) |
-| `fe.unit.Pers.Pers` L501 | — | `fe.unit.Pers.recalcXP` (2), `fe.unit.Pers.setAllSt` (1), `fe.unit.Pers.setForcLevel` (2), `fe.unit.Pers.setGlobalDif` (1), `fe.unit.Pers.xpProgress` (1) |
-| `fe.unit.Pers.setInvParameters` L2285 | — | `fe.unit.Pers.setSkillParam` (2) |
-| `fe.unit.Pers.traumaParameters` L1978 | — | `fe.unit.Pers.setSkillParam` (2) |
-| `fe.unit.Unit.addVisual` L2870 | — | `fe.Pt.addVisual` (1), `fe.unit.Unit.checkTrig` (1), `fe.unit.Unit.visDetails` (2) |
-| `fe.unit.Unit.exterminate` L4411 | — | `fe.loc.Location.remObj` (2) |
-| `fe.unit.Unit.findGrenades` L4737 | — | `fe.loc.Location.isLine` (2) |
-| `fe.unit.Unit.findLevit` L4764 | — | `fe.loc.Location.isLine` (2), `fe.unit.Unit.isMeet` (1) |
-| `fe.unit.Unit.initBlit` L2833 | — | `fe.graph.Grafon.getSpriteList` (2) |
-| `fe.unit.Unit.initIco` L910 | — | `fe.graph.Grafon.getSpriteList` (2) |
-| `fe.unit.Unit.remVisual` L2916 | — | `fe.Obj.remVisual` (2) |
-| `fe.unit.Unit.setCel` L4703 | — | `fe.Snd.combatMusic` (2), `fe.World.cur` (1), `fe.unit.Unit.isMeet` (1) |
-| `fe.unit.Unit.setHero` L1625 | — | `fe.unit.Unit.getName` (2), `fe.unit.Unit.setHeroVulners` (1) |
-| `fe.unit.Unit.unsit` L2532 | Частично | `fe.unit.Unit.collisionAll` (2), `fe.unit.Unit.sit` (1) |
-| `fe.unit.UnitAIRobot.save` L98 | — | `fe.unit.Unit.save` (2) |
-| `fe.unit.UnitAlicorn.findBox` L1143 | — | `fe.Obj.getRasst2` (1), `fe.loc.Location.isLine` (2), `fe.unit.Unit.isrnd` (1), `fe.unit.UnitAlicorn.upTeleObj` (1) |
-| `fe.unit.UnitAlicorn.save` L258 | — | `fe.unit.Unit.save` (2) |
-| `fe.unit.UnitAlicorn.visDetails` L1322 | — | `fe.unit.Unit.visDetails` (2) |
-| `fe.unit.UnitBloat.save` L134 | — | `fe.unit.Unit.save` (2) |
-| `fe.unit.UnitBossAlicorn.findBox` L594 | — | `fe.Obj.getRasst2` (1), `fe.loc.Location.isLine` (2), `fe.unit.Unit.isrnd` (1), `fe.unit.UnitBossAlicorn.upTeleObj` (1) |
-| `fe.unit.UnitBossAlicorn.setWeaponPos` L174 | — | `fe.unit.UnitPon.setWeaponPos` (2) |
-| `fe.unit.UnitBossRaider.save` L100 | — | `fe.unit.Unit.save` (2) |
-| `fe.unit.UnitBossUltra.save` L181 | — | `fe.unit.Unit.save` (2) |
-| `fe.unit.UnitCaptive.save` L86 | — | `fe.unit.Unit.save` (2) |
-| `fe.unit.UnitDamager.save` L186 | — | `fe.unit.Unit.save` (2) |
-| `fe.unit.UnitDron.forces` L118 | — | `fe.Obj.norma` (1), `fe.unit.Unit.forces` (2) |
-| `fe.unit.UnitDron.save` L100 | — | `fe.unit.Unit.save` (2) |
-| `fe.unit.UnitEncl.animate` L118 | — | `fe.unit.Unit.blit` (1), `fe.unit.UnitPon.sndStep` (2) |
-| `fe.unit.UnitEqd.animate` L33 | — | `fe.unit.Unit.blit` (1), `fe.unit.UnitPon.sndStep` (2) |
-| `fe.unit.UnitGutsy.forces` L44 | — | `fe.unit.Unit.forces` (2) |
-| `fe.unit.UnitHellhound.animate` L611 | — | `fe.unit.Unit.blit` (1), `fe.unit.UnitPon.sndStep` (2) |
-| `fe.unit.UnitHellhound.look` L602 | — | `fe.unit.Unit.look` (2) |
-| `fe.unit.UnitNecros.forces` L37 | — | `fe.unit.Unit.forces` (2) |
-| `fe.unit.UnitPet.forces` L137 | — | `fe.unit.Unit.forces` (2) |
-| `fe.unit.UnitPet.visCelUnit` L370 | — | `fe.loc.Location.isLine` (2) |
-| `fe.unit.UnitPet.visDetails` L297 | — | `fe.inter.GUI.setPet` (2), `fe.unit.Unit.visDetails` (2) |
-| `fe.unit.UnitPlayer.anim` L4061 | — | `fe.unit.UnitPlayer.otherVisual` (2) |
-| `fe.unit.UnitPlayer.dropTeleObj` L1905 | — | `fe.inter.GUI.setMana` (2) |
-| `fe.unit.UnitPlayer.lookInvis` L2955 | — | `fe.unit.Unit.look` (2) |
-| `fe.unit.UnitPlayer.setWeaponPos` L3516 | В плане | `fe.loc.Location.getAbsTile` (1), `fe.loc.Location.getTile` (1), `fe.unit.UnitPon.setWeaponPos` (2) |
-| `fe.unit.UnitPlayer.sndFall` L5009 | — | `fe.unit.UnitPon.sndFall` (2) |
-| `fe.unit.UnitPlayer.sndStep` L5000 | — | `fe.unit.UnitPon.sndStep` (2) |
-| `fe.unit.UnitPonPon.save` L116 | — | `fe.unit.Unit.save` (2) |
-| `fe.unit.UnitProtect.animate` L47 | — | `fe.unit.Unit.blit` (1), `fe.unit.UnitPon.sndStep` (2) |
-| `fe.unit.UnitRaider.animate` L399 | — | `fe.unit.Unit.blit` (1), `fe.unit.UnitPon.sndStep` (2) |
-| `fe.unit.UnitRaider.save` L374 | — | `fe.unit.Unit.save` (2) |
-| `fe.unit.UnitRaider.setWeaponPos` L386 | — | `fe.unit.UnitPon.setWeaponPos` (2) |
-| `fe.unit.UnitRanger.animate` L86 | — | `fe.unit.Unit.blit` (1), `fe.unit.UnitPon.sndStep` (2) |
-| `fe.unit.UnitSpectre.command` L65 | — | `fe.loc.Location.lighting` (2) |
-| `fe.unit.UnitSpectre.forces` L39 | — | `fe.unit.Unit.forces` (2) |
-| `fe.unit.UnitSpriteBot.forces` L41 | — | `fe.unit.Unit.forces` (2) |
-| `fe.unit.UnitTrap.save` L82 | — | `fe.unit.Unit.save` (2) |
-| `fe.unit.UnitTrigger.save` L94 | — | `fe.unit.Unit.save` (2) |
-| `fe.unit.UnitTurret.save` L166 | — | `fe.unit.Unit.save` (2) |
-| `fe.unit.UnitVortex.forces` L42 | — | `fe.unit.Unit.forces` (2) |
-| `fe.unit.UnitZombie.save` L181 | — | `fe.unit.Unit.save` (2) |
-| `fe.unit.UnitZombie.vykop` L447 | — | `fe.unit.Unit.visDetails` (2) |
-| `fe.weapon.Bullet.err` L271 | — | `fe.loc.Location.remObj` (2) |
-| `fe.weapon.Bullet.setNull` L266 | — | `fe.loc.Location.remObj` (2) |
-| `fe.weapon.MagSymbol.err` L75 | — | `fe.loc.Location.remObj` (2) |
-| `fe.weapon.MagSymbol.setNull` L58 | — | `fe.loc.Location.remObj` (2) |
-| `fe.weapon.Trasser.trass` L56 | — | `fe.weapon.Trasser.run` (2) |
-| `fe.weapon.WClub.addVisual` L183 | — | `fe.weapon.Weapon.addVisual` (2) |
-| `fe.weapon.WClub.crash` L699 | — | `fe.World.quake` (1), `fe.inter.GUI.setWeapon` (2) |
-| `fe.weapon.WClub.remVisual` L192 | — | `fe.Obj.remVisual` (2) |
-| `fe.weapon.WClub.weaponAttack` L666 | — | `fe.loc.Location.getAbsTile` (1), `fe.weapon.WClub.resultRapid` (1), `fe.weapon.WClub.shoot` (2), `fe.weapon.Weapon.setBullet` (1) |
-| `fe.weapon.WThrow.setNull` L314 | — | `fe.weapon.Weapon.setNull` (2) |
-| `fe.weapon.Weapon.isLine` L1657 | — | `fe.loc.Location.isLine` (2) |
-| `fe.weapon.Weapon.setAmmo` L1745 | — | `fe.inter.GUI.setWeapon` (2) |
-| `fe.weapon.Weapon.setPers` L963 | — | `fe.unit.Pers.getWeapLevel` (2) |
+| `fe.loc.Location.recalcWater` L2606 | Перенесено | `fe.graph.Grafon.drawWater` (2), `fe.loc.Location.getTile` (1) |
+| `fe.loc.Trap.die` L175 | Перенесено | `fe.loc.Location.remObj` (2) |
+| `fe.loc.Trap.remVisual` L138 | Перенесено | `fe.Obj.remVisual` (2) |
+| `fe.serv.Interact.move` L1818 | Перенесено | `fe.Obj.bindMove` (1), `fe.serv.Interact.sound` (2) |
+| `fe.serv.NPC.init` L110 | Перенесено | `fe.serv.NPC.refresh` (2), `fe.serv.NPC.trig` (1) |
+| `fe.unit.Coord.step` L57 | Перенесено | `fe.loc.Location.allAct` (2), `fe.unit.Coord.rndOpened` (1) |
+| `fe.unit.Effect.checkT` L222 | Перенесено | `fe.unit.Unit.setEffParams` (2) |
+| `fe.unit.Mine.save` L237 | Перенесено | `fe.unit.Unit.save` (2) |
+| `fe.unit.Pers.Pers` L501 | Перенесено | `fe.unit.Pers.recalcXP` (2), `fe.unit.Pers.setAllSt` (1), `fe.unit.Pers.setForcLevel` (2), `fe.unit.Pers.setGlobalDif` (1), `fe.unit.Pers.xpProgress` (1) |
+| `fe.unit.Pers.setInvParameters` L2285 | Перенесено | `fe.unit.Pers.setSkillParam` (2) |
+| `fe.unit.Pers.traumaParameters` L1978 | Перенесено | `fe.unit.Pers.setSkillParam` (2) |
+| `fe.unit.Unit.addVisual` L2870 | Перенесено | `fe.Pt.addVisual` (1), `fe.unit.Unit.checkTrig` (1), `fe.unit.Unit.visDetails` (2) |
+| `fe.unit.Unit.exterminate` L4411 | Перенесено | `fe.loc.Location.remObj` (2) |
+| `fe.unit.Unit.findGrenades` L4737 | Перенесено | `fe.loc.Location.isLine` (2) |
+| `fe.unit.Unit.findLevit` L4764 | Перенесено | `fe.loc.Location.isLine` (2), `fe.unit.Unit.isMeet` (1) |
+| `fe.unit.Unit.initBlit` L2833 | Перенесено | `fe.graph.Grafon.getSpriteList` (2) |
+| `fe.unit.Unit.initIco` L910 | Перенесено | `fe.graph.Grafon.getSpriteList` (2) |
+| `fe.unit.Unit.remVisual` L2916 | Перенесено | `fe.Obj.remVisual` (2) |
+| `fe.unit.Unit.setCel` L4703 | Перенесено | `fe.Snd.combatMusic` (2), `fe.World.cur` (1), `fe.unit.Unit.isMeet` (1) |
+| `fe.unit.Unit.setHero` L1625 | Перенесено | `fe.unit.Unit.getName` (2), `fe.unit.Unit.setHeroVulners` (1) |
+| `fe.unit.Unit.unsit` L2532 | Перенесено | `fe.unit.Unit.collisionAll` (2), `fe.unit.Unit.sit` (1) |
+| `fe.unit.UnitAIRobot.save` L98 | Перенесено | `fe.unit.Unit.save` (2) |
+| `fe.unit.UnitAlicorn.findBox` L1143 | Перенесено | `fe.Obj.getRasst2` (1), `fe.loc.Location.isLine` (2), `fe.unit.Unit.isrnd` (1), `fe.unit.UnitAlicorn.upTeleObj` (1) |
+| `fe.unit.UnitAlicorn.save` L258 | Перенесено | `fe.unit.Unit.save` (2) |
+| `fe.unit.UnitAlicorn.visDetails` L1322 | Перенесено | `fe.unit.Unit.visDetails` (2) |
+| `fe.unit.UnitBloat.save` L134 | Перенесено | `fe.unit.Unit.save` (2) |
+| `fe.unit.UnitBossAlicorn.findBox` L594 | Перенесено | `fe.Obj.getRasst2` (1), `fe.loc.Location.isLine` (2), `fe.unit.Unit.isrnd` (1), `fe.unit.UnitBossAlicorn.upTeleObj` (1) |
+| `fe.unit.UnitBossAlicorn.setWeaponPos` L174 | Перенесено | `fe.unit.UnitPon.setWeaponPos` (2) |
+| `fe.unit.UnitBossRaider.save` L100 | Перенесено | `fe.unit.Unit.save` (2) |
+| `fe.unit.UnitBossUltra.save` L181 | Перенесено | `fe.unit.Unit.save` (2) |
+| `fe.unit.UnitCaptive.save` L86 | Перенесено | `fe.unit.Unit.save` (2) |
+| `fe.unit.UnitDamager.save` L186 | Перенесено | `fe.unit.Unit.save` (2) |
+| `fe.unit.UnitDron.forces` L118 | Перенесено | `fe.Obj.norma` (1), `fe.unit.Unit.forces` (2) |
+| `fe.unit.UnitDron.save` L100 | Перенесено | `fe.unit.Unit.save` (2) |
+| `fe.unit.UnitEncl.animate` L118 | Перенесено | `fe.unit.Unit.blit` (1), `fe.unit.UnitPon.sndStep` (2) |
+| `fe.unit.UnitEqd.animate` L33 | Перенесено | `fe.unit.Unit.blit` (1), `fe.unit.UnitPon.sndStep` (2) |
+| `fe.unit.UnitGutsy.forces` L44 | Перенесено | `fe.unit.Unit.forces` (2) |
+| `fe.unit.UnitHellhound.animate` L611 | Перенесено | `fe.unit.Unit.blit` (1), `fe.unit.UnitPon.sndStep` (2) |
+| `fe.unit.UnitHellhound.look` L602 | Перенесено | `fe.unit.Unit.look` (2) |
+| `fe.unit.UnitNecros.forces` L37 | Перенесено | `fe.unit.Unit.forces` (2) |
+| `fe.unit.UnitPet.forces` L137 | Перенесено | `fe.unit.Unit.forces` (2) |
+| `fe.unit.UnitPet.visCelUnit` L370 | Перенесено | `fe.loc.Location.isLine` (2) |
+| `fe.unit.UnitPet.visDetails` L297 | Перенесено | `fe.inter.GUI.setPet` (2), `fe.unit.Unit.visDetails` (2) |
+| `fe.unit.UnitPlayer.anim` L4061 | Перенесено | `fe.unit.UnitPlayer.otherVisual` (2) |
+| `fe.unit.UnitPlayer.dropTeleObj` L1905 | Перенесено | `fe.inter.GUI.setMana` (2) |
+| `fe.unit.UnitPlayer.lookInvis` L2955 | Перенесено | `fe.unit.Unit.look` (2) |
+| `fe.unit.UnitPlayer.setWeaponPos` L3516 | Перенесено | `fe.loc.Location.getAbsTile` (1), `fe.loc.Location.getTile` (1), `fe.unit.UnitPon.setWeaponPos` (2) |
+| `fe.unit.UnitPlayer.sndFall` L5009 | Перенесено | `fe.unit.UnitPon.sndFall` (2) |
+| `fe.unit.UnitPlayer.sndStep` L5000 | Перенесено | `fe.unit.UnitPon.sndStep` (2) |
+| `fe.unit.UnitPonPon.save` L116 | Перенесено | `fe.unit.Unit.save` (2) |
+| `fe.unit.UnitProtect.animate` L47 | Перенесено | `fe.unit.Unit.blit` (1), `fe.unit.UnitPon.sndStep` (2) |
+| `fe.unit.UnitRaider.animate` L399 | Перенесено | `fe.unit.Unit.blit` (1), `fe.unit.UnitPon.sndStep` (2) |
+| `fe.unit.UnitRaider.save` L374 | Перенесено | `fe.unit.Unit.save` (2) |
+| `fe.unit.UnitRaider.setWeaponPos` L386 | Перенесено | `fe.unit.UnitPon.setWeaponPos` (2) |
+| `fe.unit.UnitRanger.animate` L86 | Перенесено | `fe.unit.Unit.blit` (1), `fe.unit.UnitPon.sndStep` (2) |
+| `fe.unit.UnitSpectre.command` L65 | Перенесено | `fe.loc.Location.lighting` (2) |
+| `fe.unit.UnitSpectre.forces` L39 | Перенесено | `fe.unit.Unit.forces` (2) |
+| `fe.unit.UnitSpriteBot.forces` L41 | Перенесено | `fe.unit.Unit.forces` (2) |
+| `fe.unit.UnitTrap.save` L82 | Перенесено | `fe.unit.Unit.save` (2) |
+| `fe.unit.UnitTrigger.save` L94 | Перенесено | `fe.unit.Unit.save` (2) |
+| `fe.unit.UnitTurret.save` L166 | Перенесено | `fe.unit.Unit.save` (2) |
+| `fe.unit.UnitVortex.forces` L42 | Перенесено | `fe.unit.Unit.forces` (2) |
+| `fe.unit.UnitZombie.save` L181 | Перенесено | `fe.unit.Unit.save` (2) |
+| `fe.unit.UnitZombie.vykop` L447 | Перенесено | `fe.unit.Unit.visDetails` (2) |
+| `fe.weapon.Bullet.err` L271 | Перенесено | `fe.loc.Location.remObj` (2) |
+| `fe.weapon.Bullet.setNull` L266 | Перенесено | `fe.loc.Location.remObj` (2) |
+| `fe.weapon.MagSymbol.err` L75 | Перенесено | `fe.loc.Location.remObj` (2) |
+| `fe.weapon.MagSymbol.setNull` L58 | Перенесено | `fe.loc.Location.remObj` (2) |
+| `fe.weapon.Trasser.trass` L56 | Перенесено | `fe.weapon.Trasser.run` (2) |
+| `fe.weapon.WClub.addVisual` L183 | Перенесено | `fe.weapon.Weapon.addVisual` (2) |
+| `fe.weapon.WClub.crash` L699 | Перенесено | `fe.World.quake` (1), `fe.inter.GUI.setWeapon` (2) |
+| `fe.weapon.WClub.remVisual` L192 | Перенесено | `fe.Obj.remVisual` (2) |
+| `fe.weapon.WClub.weaponAttack` L666 | Перенесено | `fe.loc.Location.getAbsTile` (1), `fe.weapon.WClub.resultRapid` (1), `fe.weapon.WClub.shoot` (2), `fe.weapon.Weapon.setBullet` (1) |
+| `fe.weapon.WThrow.setNull` L314 | Перенесено | `fe.weapon.Weapon.setNull` (2) |
+| `fe.weapon.Weapon.isLine` L1657 | Перенесено | `fe.loc.Location.isLine` (2) |
+| `fe.weapon.Weapon.setAmmo` L1745 | Перенесено | `fe.inter.GUI.setWeapon` (2) |
+| `fe.weapon.Weapon.setPers` L963 | Перенесено | `fe.unit.Pers.getWeapLevel` (2) |
 
 <a id="level-4"></a>
 

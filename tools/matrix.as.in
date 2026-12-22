@@ -1,4 +1,5 @@
 package {
+ import flash.display.Sprite;
  import flash.display.MovieClip;
  import flash.events.Event;
  import flash.events.ProgressEvent;
@@ -36,6 +37,15 @@ package {
     public function readValue(vars:Object,s:String):* {
         var cls:Class;
         var clip:MovieClip;
+        if(s=="scrollBar"){
+            cls=getDefinitionByName("fl.controls.ScrollBar") as Class;
+            return new cls();
+        }
+        if(s=="graphics")return new Sprite().graphics;
+        if(s=="scroll"){
+            cls=getDefinitionByName("fl.events.ScrollEvent") as Class;
+            return new cls("vertical",0,37);
+        }
         if(s=="inputFile"){
             cls=getDefinitionByName("flash.filesystem.File") as Class;
             var input:Object=cls.applicationDirectory.resolvePath("sample.txt");
@@ -112,6 +122,7 @@ package {
         if(s.charAt(0)=="<")return new XML(s);
         if(s.charAt(0)=="+"){
             cls=getDefinitionByName(s.substr(1)) as Class;
+            if(s=="+fe.graph.Grafon" && vars.graphFixture)return new cls(new Sprite());
             return new cls();
         }
         if(s.charAt(0)=="@")return getDefinitionByName(s.substr(1));
@@ -157,11 +168,17 @@ package {
         }
         if(method==parts[0].split(".")[0] && method!="Part"){
             var ctor:Class=vars.me as Class;
+            if(args.length==0)vars.me=new ctor();
             if(args.length==1)vars.me=new ctor(args[0]);
             if(args.length==2)vars.me=new ctor(args[0],args[1]);
             if(args.length==3)vars.me=new ctor(args[0],args[1],args[2]);
             if(args.length==4)vars.me=new ctor(args[0],args[1],args[2],args[3]);
             if(args.length==5)vars.me=new ctor(args[0],args[1],args[2],args[3],args[4]);
+        }
+        else if(vars.trigger && method=="optScroll"){
+            vars.panel.addChild(vars.trigger);
+            vars.trigger.addEventListener("scroll",vars.me[method]);
+            vars.trigger.dispatchEvent(readValue(vars,"scroll"));
         }
         else if(vars.trigger){
             vars.trigger.addEventListener("click",vars.me[method]);

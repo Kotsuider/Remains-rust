@@ -4,6 +4,7 @@ pub(super) fn constant(class: &str, key: &str) -> Option<V> {
     Some(match (class, key) {
         ("Math", "PI") => N(std::f64::consts::PI),
         ("ProgressEvent", "PROGRESS") => s("progress"),
+        ("Array", "NUMERIC") => N(16.),
         ("BitmapDataChannel", "GREEN") => N(2.),
         ("BitmapDataChannel", "ALPHA") => N(8.),
         ("Keyboard", k) => N(match k {
@@ -133,7 +134,7 @@ impl Runtime {
             }
             "Point" | "Rectangle" | "Matrix" | "ColorTransform" | "ColorMatrixFilter"
             | "BlurFilter" | "SoundTransform" | "URLRequest" | "StyleSheet" | "MovieClip"
-            | "MouseCursorData" => Ok(self.native(name, args)),
+            | "Sprite" | "MouseCursorData" => Ok(self.native(name, args)),
             _ => (self.host)(self, self.class(name), "new", &args),
         }
     }
@@ -255,6 +256,22 @@ impl Runtime {
         }
         if let Id(i) = obj {
             match name {
+                "sortOn"
+                    if class == "Array" && args.len() == 2 && self.num(args[1].clone()) == 16.0 =>
+                {
+                    let field = self.text(args[0].clone());
+                    let len = self.rows.borrow()[i].length;
+                    let mut entries = Vec::with_capacity(len);
+                    for index in 0..len {
+                        let item = self.get(obj.clone(), &index.to_string())?;
+                        entries.push((self.num(self.get(item.clone(), &field)?), item));
+                    }
+                    entries.sort_by(|a, b| a.0.total_cmp(&b.0));
+                    for (index, (_, item)) in entries.into_iter().enumerate() {
+                        self.set(obj.clone(), &index.to_string(), item)?;
+                    }
+                    return Ok(obj);
+                }
                 "attributes" if class == "XML" => {
                     let attrs = {
                         let rows = self.rows.borrow();

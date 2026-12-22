@@ -126,3 +126,29 @@ pub(super) fn empty(_: &Runtime, _: V, _: &[V]) -> Result<V> {
 pub(super) fn save(_: &Runtime, _: V, _: &[V]) -> Result<V> {
     Ok(Null)
 }
+
+// @as3 ported fe.loc.Location.colorFilter | RGB multipliers for all named presets and the identity fallback.
+pub fn color_filter(name: &str) -> [f64; 3] {
+    match name {
+        "green" => [0.8, 1.16, 0.8],
+        "red" => [1.1, 0.9, 0.7],
+        "fire" => [1.1, 0.7, 0.5],
+        "lab" => [0.9, 1.1, 0.7],
+        "black" => [0.5, 0.6, 0.7],
+        "blue" => [0.8, 0.8, 1.16],
+        "sky" => [0.85, 1.12, 1.12],
+        "yellow" => [1.25, 1.2, 0.9],
+        "purple" => [1.08, 0.8, 1.12],
+        "pink" => [1.1, 0.9, 1.],
+        "blood" => [1.08, 0.6, 0.6],
+        "blood2" => [1., 0.1, 0.1],
+        "dark" => [0.; 3],
+        "mf" => [0.5, 0.5, 1.08],
+        _ => [1.; 3],
+    }
+}
+
+pub(super) fn transform(c: &Runtime, _: V, args: &[V]) -> Result<V> {
+    let rgb = color_filter(&c.text(arg(args, 0)));
+    Ok(c.native("ColorTransform", rgb.map(N).to_vec()))
+}

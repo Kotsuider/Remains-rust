@@ -5,6 +5,7 @@ edition.workspace = true
 
 [features]
 level-two-reference = []
+level-three-reference = []
 
 [dependencies]
 remains-data = { path = "../remains-data" }

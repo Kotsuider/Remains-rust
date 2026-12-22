@@ -1,7 +1,7 @@
 //! Rust implementations of AS3 methods with shared object identity. No scripts are loaded at runtime.
 //! One Runtime owns one session. Host callbacks implement platform operations.
 pub use V::*;
-pub use native::collision_unit_grid;
+pub use native::{collision_unit_grid, color_filter};
 use remains_data::classes;
 use std::{
     cell::{Cell, RefCell},
@@ -9,6 +9,8 @@ use std::{
 };
 mod generated;
 mod host;
+#[cfg(feature = "level-three-reference")]
+mod level_three;
 #[cfg(feature = "level-two-reference")]
 mod level_two;
 mod native;
@@ -260,6 +262,19 @@ impl Runtime {
             _ => Ok(U),
         }
     }
+    fn delete(&self, obj: V, key: &str) -> Result<()> {
+        let Id(i) = self.resolve(obj) else {
+            return Err(Flow::Error(format!("no object for {key}")));
+        };
+        let mut rows = self.rows.borrow_mut();
+        let row = rows
+            .get_mut(i)
+            .ok_or_else(|| Flow::Error("invalid object handle".into()))?;
+        if !row.types.contains_key(key) && row.props.remove(key).is_some() {
+            row.order.retain(|name| name != key);
+        }
+        Ok(())
+    }
     pub fn set(&self, obj: V, key: &str, value: V) -> Result<V> {
         let Id(i) = self.resolve(obj) else {
             return Err(Flow::Error(format!("no object for {key}")));
@@ -274,6 +289,16 @@ impl Runtime {
             .copied();
         let value = if let Some(ty) = ty {
             self.coerce(value, ty)
+        } else {
+            value
+        };
+        // Flash stores display alpha as a fixed-point multiplier.
+        let value = if key == "alpha"
+            && matches!(
+                self.rows.borrow()[i].class.as_str(),
+                "Sprite" | "MovieClip" | "Bitmap"
+            ) {
+            N((self.num(value) * 256.).trunc() / 256.)
         } else {
             value
         };
@@ -376,6 +401,8 @@ fn lookup(class: &str, name: &str) -> Option<(Method, bool)> {
         let found = native::lookup(owner, name);
         #[cfg(feature = "level-two-reference")]
         let found = found.or_else(|| level_two::lookup(owner, name));
+        #[cfg(feature = "level-three-reference")]
+        let found = found.or_else(|| level_three::lookup(owner, name));
         if let Some(found) = found.or_else(|| generated::lookup(owner, name)) {
             return Some(found);
         }

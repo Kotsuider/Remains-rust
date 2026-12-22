@@ -34,6 +34,7 @@ fn patch(data: &[u8], cases: &[u8]) -> Vec<u8> {
             || std::str::from_utf8(cases).unwrap().lines().any(|line| {
                 let owner = std::str::from_utf8(string(pool, name)).unwrap();
                 line.starts_with(&format!("{owner}.{owner}|"))
+                    || (owner == "Bonus" && line.starts_with("Location.createHealBonus|"))
             })
         {
             continue;
@@ -70,7 +71,9 @@ fn patch(data: &[u8], cases: &[u8]) -> Vec<u8> {
             )
             && matches!(
                 pool.strings[name.0 as usize - 1].as_slice(),
-                b"scr_t"
+                b"weaponAttack"
+                    | b"recalcWater"
+                    | b"scr_t"
                     | b"shoot"
                     | b"getDist"
                     | b"onErrorLoadText"
@@ -250,6 +253,9 @@ fn read(c: &Runtime, vars: &HashMap<&str, V>, token: &str) -> R<V> {
             )?;
             main
         }
+        "scrollBar" => c.instance("ScrollBar"),
+        "graphics" => c.instance("Graphics"),
+        "scroll" => c.object(&[("position", 37.into())]),
         "mouse" => c.object(&[("stageX", 0.into()), ("stageY", 0.into())]),
         "key" => c.object(&[("keyCode", 65.into())]),
         "bitmap" => c.bitmap(49, 28, 0)?,
@@ -319,6 +325,7 @@ fn run(line: &str, game: &[u8]) -> R<String> {
                 "tileGwall"
                     | "signPost"
                     | "TextLoader"
+                    | "visBlack"
                     | "Bitmap"
                     | "MovieClip"
                     | "MouseCursorData"
@@ -328,18 +335,26 @@ fn run(line: &str, game: &[u8]) -> R<String> {
                     | "visCurTarget2"
                     | "satsCel"
                     | "URLLoader"
-                    | "visualHealBonus"
                     | "lootShine"
             ) =>
         {
             Ok(c.instance(&c.class_name(obj)))
         }
-        "new" if c.class_name(obj.clone()) == "visualBonus" => {
-            let clip = c.instance("visualBonus");
+        "new"
+            if matches!(
+                c.class_name(obj.clone()).as_str(),
+                "visualBonus" | "visualHealBonus"
+            ) =>
+        {
+            let clip = c.instance(&c.class_name(obj));
             c.set(clip.clone(), "bonus", c.instance("MovieClip"))?;
             Ok(clip)
         }
-        "stopDrag"
+        "clear"
+        | "lineStyle"
+        | "lineTo"
+        | "moveTo"
+        | "stopDrag"
         | "stop"
         | "play"
         | "startDrag"
@@ -397,8 +412,12 @@ fn run(line: &str, game: &[u8]) -> R<String> {
         .map(|s| read(&c, &vars, s))
         .collect::<R<Vec<_>>>()?;
     if let Some(trigger) = vars.get("trigger") {
+        if let Some(panel) = vars.get("panel") {
+            c.call(panel.clone(), "addChild", vec![trigger.clone()])?;
+        }
         args = vec![c.object(&[
             ("currentTarget", trigger.clone()),
+            ("position", 37.into()),
             ("target", trigger.clone()),
         ])];
     }

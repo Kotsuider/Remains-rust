@@ -1,52 +1,50 @@
-# Remains Rust
+# *Fallout Equestria: Remains* — Rust port
 
-**English** · [Русский](README.ru.md)
+**English** · [Русский](README.ru.md)　|　[Download](https://github.com/Kotsuider/Remains-rust/releases) · [Quick start](#quick-start) · [Roadmap](#roadmap) · [Build from source](#build-from-source)
 
-Remains Rust is an unofficial Rust port of ** FoE:Remains** for Windows x64. Its current focus is movement. The client reads the original game's materials and room layouts, simulates movement at 30 ticks per second and interpolates the result between ticks.
+**Remains Rust** is an unofficial Windows x64 port of the original Adobe AIR game. It reads rooms, textures and character animations from your installed copy and runs the simulation in Rust at 30 ticks per second.
 
-**Early prototype.** The client loads 20 rooms from `rooms_begin.xml`, displays original material textures and lets you cross open edges between adjacent rooms. The client builds player animations from the local `pfe.swf`. Press F5 to inspect collision bounds. Doors, scripts, sound, combat, saves, the campaign and DLC are still planned.
+> **Playable prototype** · Explore 20 opening rooms and try nine movement scenarios. Doors, combat, quests, sound and saves still need to be connected to the client.
 
-## Roadmap
+## Port progress
 
-Twenty [AIR scenarios](Docs/port.md#запись-движения-air) check 2,900 movement ticks. The next step is to connect moving supports to room objects.
+**852 of 1,769 methods ported (48.2%)** · [Detailed metrics](Docs/metrics.md) · [AS3 → Rust map](Docs/porting-map.md)
 
-### Completed
+The levels below group ActionScript methods by their dependencies. The percentage counts ported methods. A method can pass its AIR comparison before the client starts using it.
 
-- [x] **0. Original game research.** Unpack and index the base game, trace the update loop and document the collision rules.
-- [x] **Data import.** Read 67 material definitions from `pfe.swf` and decode all 658 room templates from 29 XML files in both normal and mirrored orientations.
-- [x] **Simulation and client.** Run the simulation at 30 Hz with interpolated rendering. Test movement at different frame rates and provide nine interactive scenarios across four rooms.
-- [x] **Room transitions and textures.** Test open exits in all four directions and load foreground and background material textures from `texture.swf`.
-- [x] **Player.** Load nine `visualPlayer` clips for standing and crouching, trotting, running, moving uphill and downhill, crawling, jumping, climbing and swimming.
-- [x] **Scenery and camera.** Load background objects from `texture1.swf`, ladder, stair and water clips, room color presets and three camera modes.
-- [x] **Port tracking.** Link AS3 methods to Rust functions in the [porting map](Docs/porting-map.md). The generator reads a local FFDec export to build [dependency levels](Docs/porting-levels.md).
-- [x] **Build tooling.** Add a Windows x64 build script, SHA-256 checksums and a GitHub Actions workflow for pre-releases.
+| Dependency level | Rust methods | Status | Checks against the original |
+| :--- | ---: | :--- | :--- |
+| [0 · Class foundations](Docs/porting-levels.md#level-0) | 32 / 32 | ✅ Complete | 408 observations |
+| [1 · Base methods](Docs/level-1.md) | 525 / 525 | ✅ Complete | [461 method scenarios](Docs/level-1-air.md) and 3,126 in-game observations |
+| [2 · Gameplay systems](Docs/level-2.md) | 191 / 191 | ✅ Complete | [191 method scenarios](Docs/level-2-air.md) |
+| [3 · Interactions and character logic](Docs/level-3.md) | 104 / 104 | ✅ Complete | [104 method scenarios](Docs/level-3-air.md) |
+| [4 · Next dependencies](Docs/porting-levels.md#level-4) | 0 / 69 | Next | One partial implementation |
 
-### In progress
+<details>
+<summary><strong>What works today</strong> · Client, importer and development tools</summary>
 
-1. **Game data and references.** Base littlepip stats are imported. Run `./tools/trace-air.ps1 -Game C:\Remains` with Java and FFDec to compare movement. Pers models speed, encumbrance and flight eligibility.
-2. **Movement and collisions.** The client supports sprinting, dashing, jumping, crouching, ladders, slopes and swimming. Test moving platforms and flight in F9 and F10.
-3. **Graphics and audio.** Add material masks, sprite sheets, equipment layers and combat animations, weapon attachment points, aim tracking and sound. Cache converted assets locally.
+| Area | Available now |
+| :--- | :--- |
+| Rooms | Cross open exits in all four directions. The importer can read 658 room templates from 29 XML files in both orientations. |
+| Movement | Run, dash, crouch, jump, crawl into low passages, climb ladders and swim ashore. Dedicated scenes cover flight, moving platforms and floating crates. |
+| Rendering | Original textures, background objects, water, room tints, nine character animation clips and three camera modes. Rendering interpolates between simulation ticks. |
+| Verification | Replay 2,900 movement ticks across [20 AIR scenarios](Docs/port.md#запись-движения-air). Compare individual methods and record which Rust functions run in the client. |
+| Builds | Windows x64 pre-releases with SHA-256 checksums and a [GitHub Actions workflow](.github/workflows/windows.yml). |
 
-### Planned
+</details>
 
-4. **First playable section.** Implement doors, run tutorial triggers, open containers, collect items and fight one enemy. Add damage, terrain destruction and save/load for this section.
-5. **Game systems.** Expand weapons, magic, telekinesis, AI, loot, trading, character progression and SATS. Implement the HUD, menus and localization.
-6. **Campaign and DLC.** Add level generation, challenges, quests, bosses and endings. Verify each route and support DLC resource profiles.
-7. **Release readiness.** Test clean installations, cache updates and recovery, scaling, memory use and long sessions. Verify that one EXE starts the game alongside the original installation.
+## Quick start
 
-See the [technical plan and acceptance criteria](Docs/port.md) in Russian.
+You need the Windows Steam version of Remains and a DirectX 12 GPU. The port ships without the original game assets.
 
-## Run a pre-release
+1. Download `RemainsRust.exe` from a [GitHub pre-release](https://github.com/Kotsuider/Remains-rust/releases). The checksum is in `SHA256SUMS.txt`.
+2. In Steam, browse the game's local files. Place the new executable **next to** `Remains.exe` and keep both launchers.
+3. Start `RemainsRust.exe`. Press **F7** and hold **E + D** to climb into a low passage, or press **F8** and hold **Space + D** to jump ashore.
 
-You need the base Windows Steam installation of Remains and a DirectX 12 capable GPU. The repository and release downloads contain no original game files.
+The client reads the files in its own directory. No manual extraction, Java or FFDec is needed to play.
 
-1. Open **Releases** on GitHub and download `RemainsRust.exe` from a **Pre-release**. The adjacent `SHA256SUMS.txt` contains its checksum.
-2. In Steam, open the game's local files. Copy `RemainsRust.exe` next to `Remains.exe`. Keep both files.
-3. Launch `RemainsRust.exe`. Press **F2** and hold **E + D** to try the incline.
-
-The client locates the installation from its own executable path. It reads `application.xml`, the SWF banks and `Rooms/rooms_begin.xml` directly. You can leave the original launcher and saves untouched. No separate extraction step, Java or FFDec is required.
-
-## Controls
+<details>
+<summary><strong>Controls and all nine scenarios</strong></summary>
 
 | Key | Action |
 | --- | --- |
@@ -60,7 +58,7 @@ The client locates the installation from its own executable path. It reads `appl
 | R | Reset to the current starting point |
 | F5 | Toggle between textures and the collision view |
 | F6 | Cycle through follow, cover and whole-room views |
-| F12 | Toggle responsiveness mode (`RESP` — jump buffer, coyote time, instant sprint start / `CLASSIC` — 1:1 with AIR) |
+| F12 | Toggle responsiveness mode (`RESP` — jump buffer, coyote time, instant sprint start / `CLASSIC` — original input timing) |
 | P / Esc | Pause / quit |
 
 | Scenario | Try this |
@@ -77,6 +75,27 @@ The client locates the installation from its own executable path. It reads `appl
 
 The window title shows the current support, water state, frame rate and simulation tick. Losing focus pauses the simulation.
 
+</details>
+
+## Roadmap
+
+Each [dependency level](Docs/porting-levels.md) follows the same sequence. Translate the AS3 methods, compare them with AIR, rewrite them in Rust, then compare all three versions and rerun earlier checks.
+
+| Stage | Goal |
+| :--- | :--- |
+| **Next · Level 4** | Group 69 methods by subsystem and port them in dependency order. Track client integration alongside the method count. |
+| **First playable section** | Connect doors and tutorial triggers, containers, loot, one enemy, combat damage, destructible terrain and save/load. |
+| **Presentation and controls** | Add material masks, equipment layers, weapon positioning, combat animations, sound, HUD, menus and settings. |
+| **RPG systems** | Expand weapons, magic, telekinesis, S.A.T.S., enemy AI, trading and character progression. |
+| **Campaign and release** | Add generation, quests, challenges, bosses, endings and DLC profiles. Test clean installs, scaling, memory use and long sessions. |
+
+### Planned enhancements
+
+- **RTX lighting** — Explore optional ray-traced light and shadows in 2D rooms, with a standard rendering path for other GPUs.
+- **Ragdoll physics** — Explore how characters react to impacts, falls and explosions, including how they land on slopes and platforms.
+
+Both features are planned experiments. See the [technical plan and acceptance criteria](Docs/port.md) for the base port.
+
 ## Build from source
 
 Use Windows x64, [Rust via rustup](https://rustup.rs/), Visual Studio Build Tools with **Desktop development with C++** (MSVC and Windows SDK), and PowerShell 7. Open a terminal in the repository root. Building and running the default tests requires no game files.
@@ -92,6 +111,9 @@ The [build script](tools/build.ps1) checks formatting, runs Clippy and tests, th
 cargo +stable-x86_64-pc-windows-msvc rustc --release --locked -p remains-client --bin RemainsRust -- -C target-feature=+crt-static
 ```
 
+<details>
+<summary><strong>Local tests and continuous integration</strong></summary>
+
 ### Test with a local installation
 
 Change the example path to your Steam library. The first command after setting the path runs all tests, including local room and movement checks. The last command opens a window, cycles through F1–F4 and F7–F11 and exits. Exit code 0 means all nine scenarios passed. Omit `--smoke-test` to play interactively without copying the executable.
@@ -103,21 +125,31 @@ cargo +stable-x86_64-pc-windows-msvc test --workspace --release --locked -- --in
 $LASTEXITCODE
 ```
 
-## Continuous integration
+### Continuous integration
 
 The [Windows workflow](.github/workflows/windows.yml) runs the shared build script for pull requests targeting `main`, pushes to `main` and manual runs. All successful builds provide a downloadable artifact. Tests that require a local game installation or a GPU run separately on a developer machine.
 
 Only a successful **push to main** publishes a GitHub pre-release. Each release points to the tested commit and includes the EXE and its SHA-256 checksum. Tags follow `ci-<run>-<attempt>-<short-commit>`. The workflow uses the built-in GitHub token and leaves the stable Latest release unchanged.
 
-## Project layout
+</details>
+
+<details>
+<summary><strong>Workspace and developer notes</strong></summary>
 
 | Crate | Responsibility |
 | --- | --- |
 | [remains-data](crates/remains-data) | Shared tile, room and class layout types |
 | [remains-import](crates/remains-import) | SWF assets, material definitions, XML room decoding and player rasterization |
-| [remains-logic](crates/remains-logic) | Idiomatic Rust implementations of 461 level-one methods (`native/`), `generated/` parity oracle and session `Runtime` |
+| [remains-logic](crates/remains-logic) | Game logic for levels 1–3, the session runtime and reference translations for AIR comparisons |
 | [remains-sim](crates/remains-sim) | Fixed-step simulation and tile collisions |
 | [remains-replay](crates/remains-replay) | Tick-by-tick comparison with AIR recordings |
 | [remains-client](crates/remains-client) | Window, input and GPU rendering with winit and wgpu |
 
 Russian development notes cover [the original engine](Docs/original.md), [architecture and milestones](Docs/port.md), [trade logic](Docs/trade-review.md) and [optional local extraction](Docs/extraction.md). Please keep game assets, decompiled files and saves out of contributions.
+
+</details>
+
+## Related projects
+
+- [Fallout Equestria: Remains](https://foe-remains.gitlab.io/main_en.html) — Official site of the original game.
+- [h67ma/foerr](https://github.com/h67ma/foerr) — An independent rewrite in C++ and SFML.

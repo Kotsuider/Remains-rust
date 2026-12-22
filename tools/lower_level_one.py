@@ -7,6 +7,7 @@ import re
 from collections import Counter
 from porting_map import ROOT, SCRIPTS, inventory, graph, tiers
 from level_one import BLOCKS
+from level_three import BLOCKS as LEVEL_THREE
 from level_two import BLOCKS as LEVEL_TWO
 
 OUT = ROOT / "crates/remains-logic/src/generated"
@@ -152,6 +153,10 @@ class Parser:
         return items
 
     def stmt(self):
+        if self.eat("delete"):
+            node = self.expr()
+            self.need(";")
+            return "delete", node
         if self.eat("if"):
             cond = self.parens()
             yes = self.block()
@@ -216,7 +221,7 @@ class Parser:
 def sources(level=1, include_manual=False):
     classes, lines = inventory()
     levels, _ = tiers(graph(classes, lines))
-    order = BLOCKS if level == 1 else LEVEL_TWO
+    order = BLOCKS if level == 1 else LEVEL_TWO if level == 2 else LEVEL_THREE
     blocks = {name:i for i,(_,group,_) in enumerate(order,1) for name in group.split()}
     adapters = {"Pt": "addVisual remVisual setNull", "Obj": "bindMove locout", "Bonus": "setSize", "Tile": "setZForm", "BlitAnim":"step restart setStab", "Land":"saveObjs", "Location":"setKolEn"}
     for owner, names in classes.items():
@@ -290,6 +295,8 @@ class Rust:
         if tag=='id':
             name=a[0]
             literals={'this':'me.clone()','true':'B(true)','false':'B(false)','null':'Null','undefined':'U','NaN':'N(f64::NAN)','$node':'candidate.clone()'}
+            if name == "global" and name not in self.p.types:
+                return 'c.class("$global")'
             if name in literals:
                 return literals[name]
             if name in self.p.types:
@@ -333,6 +340,8 @@ class Rust:
                 return f'c.create({name},{argv})?'
             if callee[0]=='id':
                 fn=callee[1]
+                if fn=='isNaN':
+                    return f'B(c.num({x(args[0])}).is_nan())'
                 if fn=='super':
                     return 'U'  # Pt() initializes fields through the generated base layout.
                 if fn in ('int','Number','Boolean'):
@@ -355,7 +364,10 @@ class Rust:
         x=self.expr
         line=self.line
         for tag,*a in code:
-            if tag=='return':
+            if tag=='delete':
+                obj, key = self.target(a[0])
+                line(f'c.delete({obj},{key})?;')
+            elif tag=='return':
                 line(f'return Err(Flow::Return(c.coerce({x(a[0])},{quote(self.p.result)})));')
             elif tag=='expr':
                 line('let _ = '+x(a[0])+';')
@@ -433,7 +445,7 @@ class Rust:
                 +'\n'.join(self.lines)+'\n}\n')
 
 def generate(level=1):
-    out = OUT if level == 1 else OUT.with_name("level_two")
+    out = OUT if level == 1 else OUT.with_name("level_two" if level == 2 else "level_three")
     out.mkdir(exist_ok=True)
     from class_fields import FIELD, KEYWORDS, GAME_FIELDS, LAND_FIELDS
     classes, _ = inventory()
@@ -496,5 +508,5 @@ def generate(level=1):
 if __name__=="__main__":
     import argparse
     parser = argparse.ArgumentParser()
-    parser.add_argument("--level", type=int, choices=(1, 2), default=1)
+    parser.add_argument("--level", type=int, choices=(1, 2, 3), default=1)
     generate(parser.parse_args().level)

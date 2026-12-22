@@ -1,0 +1,41 @@
+partial fe.World.step fe.unit.Unit.step
+partial fe.graph.BackObj.BackObj
+partial fe.graph.Grafon.drawBackWall
+partial fe.graph.Grafon.drawLoc
+partial fe.graph.Grafon.drawWater
+partial fe.inter.Appear.colorToTransform fe.inter.Appear.setTransforms
+partial fe.inter.Camera.calc
+partial fe.inter.Camera.setLoc
+partial fe.loc.Box.Box
+partial fe.loc.Box.run fe.loc.Box.collisionTile fe.loc.Box.checkShelf
+partial fe.loc.Box.step fe.loc.Box.forces fe.loc.Box.checkWater
+partial fe.loc.Land.buildSpecifLand
+partial fe.loc.Land.gotoLoc fe.unit.Unit.outLoc fe.unit.UnitPlayer.outLoc
+partial fe.loc.Location.createObj
+partial fe.loc.Location.preStep
+partial fe.loc.Location.step
+partial fe.loc.Tile.dec
+partial fe.unit.Unit.checkShelf
+partial fe.unit.Unit.checkStairs fe.unit.UnitPlayer.control
+partial fe.unit.Unit.checkWater
+partial fe.unit.Unit.collisionAll fe.unit.Unit.collisionTile
+partial fe.unit.Unit.forces fe.unit.UnitPlayer.forces
+partial fe.unit.Unit.run
+partial fe.unit.Unit.setVisPos
+partial fe.unit.UnitPlayer.UnitPlayer
+partial fe.unit.UnitPlayer.actions
+partial fe.unit.UnitPlayer.animate fe.unit.UnitPlayer.getStayFrame
+partial fe.unit.UnitPlayer.control fe.unit.Unit.sit fe.unit.UnitPlayer.sit fe.unit.Unit.unsit
+partial fe.unit.UnitPlayer.otherVisual
+partial fe.unit.UnitPlayer.setSpeeds
+ported fe.Obj.setColor
+ported fe.loc.Form.setForms
+ported fe.loc.Location.collisionUnit
+ported fe.loc.Location.colorFilter
+ported fe.loc.Location.lighting
+ported fe.loc.Tile.inForm
+ported fe.loc.Tile.setZForm
+ported visualPlayer.visualPlayer
+verified fe.loc.Form.Form
+verified fe.loc.Room.Room
+verified fe.loc.Tile.Tile

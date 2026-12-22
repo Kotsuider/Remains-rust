@@ -197,3 +197,46 @@ fn input_and_listener_identity() -> Result<()> {
     );
     Ok(())
 }
+
+#[test]
+fn changing_ammo_resets_missing_modifiers() -> Result<()> {
+    let c = Runtime::default();
+    let gun = c.instance("Weapon");
+    c.call(
+        gun.clone(),
+        "setAmmo",
+        vec![s("piercing"), c.xml("<x damage='2' pier='3' tipdam='4'/>")?],
+    )?;
+    assert_eq!(c.get(gun.clone(), "ammoPier")?, N(3.));
+    c.call(gun.clone(), "setAmmo", vec![s("standard"), c.xml("<x/>")?])?;
+    for (key, n) in [("ammoPier", 0.), ("ammoDamage", 1.), ("ammoMod", -1.)] {
+        assert_eq!(c.get(gun.clone(), key)?, N(n));
+    }
+    Ok(())
+}
+
+#[test]
+fn sound_load_skips_missing_and_invalid_channels() -> Result<()> {
+    let c = Runtime::default();
+    let snd = c.class("Snd");
+    c.set(snd.clone(), "globalVol", N(0.7))?;
+    c.set(snd.clone(), "musicVol", N(0.6))?;
+    let settings = c.object(&[("globalVol", N(f64::NAN)), ("stepVol", N(0.))]);
+    c.call(snd.clone(), "load", vec![settings])?;
+    assert_eq!(c.get(snd.clone(), "musicVol")?, N(0.6));
+    assert_eq!(c.get(snd.clone(), "globalVol")?, N(0.7));
+    assert_eq!(c.get(snd, "stepVol")?, N(0.));
+    Ok(())
+}
+
+#[test]
+fn numeric_sort_orders_skill_rows_by_value() -> Result<()> {
+    let c = Runtime::default();
+    let first = c.object(&[("sort", s("2"))]);
+    let last = c.object(&[("sort", s("10"))]);
+    let list = c.array(vec![last.clone(), first.clone()]);
+    c.call(list.clone(), "sortOn", vec![s("sort"), N(16.)])?;
+    assert_eq!(c.get(list.clone(), "0")?, first);
+    assert_eq!(c.get(list, "1")?, last);
+    Ok(())
+}

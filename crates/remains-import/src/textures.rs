@@ -122,25 +122,8 @@ pub struct Textures {
     walls: HashMap<String, Bitmap>,
     images: HashMap<(bool, char), Bitmap>,
 }
-// @as3 ported fe.loc.Location.colorFilter | RGB multipliers for all named presets and the identity fallback.
 fn color_filter(name: &str) -> [f32; 3] {
-    match name {
-        "green" => [0.8, 1.16, 0.8],
-        "red" => [1.1, 0.9, 0.7],
-        "fire" => [1.1, 0.7, 0.5],
-        "lab" => [0.9, 1.1, 0.7],
-        "black" => [0.5, 0.6, 0.7],
-        "blue" => [0.8, 0.8, 1.16],
-        "sky" => [0.85, 1.12, 1.12],
-        "yellow" => [1.25, 1.2, 0.9],
-        "purple" => [1.08, 0.8, 1.12],
-        "pink" => [1.1, 0.9, 1.],
-        "blood" => [1.08, 0.6, 0.6],
-        "blood2" => [1., 0.1, 0.1],
-        "dark" => [0.; 3],
-        "mf" => [0.5, 0.5, 1.08],
-        _ => [1.; 3],
-    }
+    remains_logic::color_filter(name).map(|x| x as f32)
 }
 
 fn tint(mut rgba: Vec<u8>, name: &str) -> Vec<u8> {
