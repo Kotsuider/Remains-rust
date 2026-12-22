@@ -5,10 +5,12 @@ from pathlib import Path
 if __package__:
     from .level_one import plan
     from .level_three import plan as plan_three
+    from .level_four import plan as plan_four
     from .level_two import plan as plan_two
 else:
     from level_one import plan
     from level_three import plan as plan_three
+    from level_four import plan as plan_four
     from level_two import plan as plan_two
 import re
 
@@ -18,7 +20,6 @@ SCRIPTS = ROOT / "extracted/pfe/scripts"
 STATES = {"generated": "Сгенерировано", "partial": "Частично", "ported": "Перенесено", "verified": "Сверено"}
 STATE_RANK = {"partial": 0, "generated": 1, "ported": 2, "verified": 3}
 NEXT = {
-    "fe.unit.Unit.getXmlParam": "Параметры тела и скорости из данных персонажа",
     "fe.unit.UnitPlayer.changeArmor": "Выбор слоёв экипировки",
     "fe.loc.Location.setObjects": "Объекты и триггеры комнаты",
 }
@@ -203,7 +204,7 @@ def write_layers(classes, methods, states):
                 "", ", ".join(f"`{k}`" for k in members), "", "</details>", ""]
     for level, keys in sorted(by_level.items()):
         out.extend([f'<a id="level-{level}"></a>', "", f"## Уровень {level}", ""])
-        if level in (1, 2):
+        if level in (1, 2, 3, 4):
             out.extend([f"[План переноса по подсистемам](level-{level}.md)", ""])
         if level == 0:
             out.extend(["<details><summary>Описания классов и полей</summary>", "",
@@ -310,7 +311,7 @@ def generate():
     out.extend(["", "## Обновление", "",
         "Над функцией Rust поставьте строку вида "
         "`// @as3 partial fe.unit.Unit.run | Player motion only.` "
-        "Имена методов разделяются пробелами. Допустимы `partial`, `ported`, `verified`. Статус `generated` выставляет генератор уровней 1–3. "
+        "Имена методов разделяются пробелами. Допустимы `partial`, `ported`, `verified`. Статус `generated` выставляет генератор уровней 1–4. "
         "Для `verified` укажите проверку в комментарии. Перенесённые задачи удалите из NEXT в генераторе.",
         "", "После `cargo fmt` запустите `python tools/porting_map.py`. "
         "Опция `--check` проверяет актуальность без записи. Требуются Python 3.9+ и "
@@ -334,6 +335,7 @@ def generate():
             OUTPUT.with_name("level-1.md"): plan(levels, states),
             OUTPUT.with_name("level-2.md"): plan_two(levels, states),
             OUTPUT.with_name("level-3.md"): plan_three(levels, states),
+            OUTPUT.with_name("level-4.md"): plan_four(levels, states),
             OUTPUT.with_name("metrics.md"): metrics(levels, mapped, states)}
 
 

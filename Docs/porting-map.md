@@ -9,11 +9,11 @@
 | Состояние | Методов | Критерий |
 |---|---:|---|
 | Сверено | 6 | Есть проверка поведения против AIR |
-| Перенесено | 846 | Все известные ветки реализованы |
+| Перенесено | 915 | Все известные ветки реализованы |
 | Сгенерировано | 0 | Есть перевод тела на Rust. Подключение зависимостей и сверка учитываются отдельно |
-| Частично | 24 | Перенесена часть поведения |
-| В плане | 3 | Ближайшие задачи |
-| Без отметки | 890 | Соответствие пока не указано |
+| Частично | 23 | Перенесена часть поведения |
+| В плане | 2 | Ближайшие задачи |
+| Без отметки | 823 | Соответствие пока не указано |
 
 ## Реализация
 
@@ -1676,7 +1676,145 @@
 | 3 | `fe.weapon.Weapon.setAmmo` L1745 | Перенесено | [logic::weapon_set_ammo](../crates/remains-logic/src/native/stage_three/weapons.rs#L690) | Rust implementation with shared game objects. |
 | 3 | `fe.weapon.Weapon.setPers` L963 | Сгенерировано | [logic::Weapon_setPers](../crates/remains-logic/src/level_three/block_13.rs#L502) | Native control flow with dynamic properties. |
 | 3 | `fe.weapon.Weapon.setPers` L963 | Перенесено | [logic::weapon_set_pers](../crates/remains-logic/src/native/stage_three/weapons.rs#L366) | Rust implementation with shared game objects. |
+| 4 | `fe.MainMenu.infoOpt` L674 | Сгенерировано | [logic::MainMenu_infoOpt](../crates/remains-logic/src/level_four/block_01.rs#L5) | Native control flow with dynamic properties. |
+| 4 | `fe.MainMenu.infoOpt` L674 | Перенесено | [logic::main_menu_info_opt](../crates/remains-logic/src/native/stage_four/resources.rs#L4) | Rust implementation with shared game objects. |
+| 4 | `fe.Res.guiText` L139 | Сгенерировано | [logic::Res_guiText](../crates/remains-logic/src/level_four/block_01.rs#L47) | Native control flow with dynamic properties. |
+| 4 | `fe.Res.guiText` L139 | Перенесено | [logic::res_gui_text](../crates/remains-logic/src/native/stage_four/resources.rs#L32) | Rust implementation with shared game objects. |
+| 4 | `fe.Res.pipText` L144 | Сгенерировано | [logic::Res_pipText](../crates/remains-logic/src/level_four/block_01.rs#L58) | Native control flow with dynamic properties. |
+| 4 | `fe.Res.pipText` L144 | Перенесено | [logic::res_pip_text](../crates/remains-logic/src/native/stage_four/resources.rs#L41) | Rust implementation with shared game objects. |
+| 4 | `fe.graph.Emitter.cast` L154 | Сгенерировано | [logic::Emitter_cast](../crates/remains-logic/src/level_four/block_02.rs#L5) | Native control flow with dynamic properties. |
+| 4 | `fe.graph.Emitter.cast` L154 | Перенесено | [logic::emitter_cast](../crates/remains-logic/src/native/stage_four/particles.rs#L4) | Rust implementation with shared game objects. |
+| 4 | `fe.graph.GrLoader.funLoaded` L41 | Сгенерировано | [logic::GrLoader_funLoaded](../crates/remains-logic/src/level_four/block_02.rs#L939) | Native control flow with dynamic properties. |
+| 4 | `fe.graph.GrLoader.funLoaded` L41 | Перенесено | [logic::gr_loader_fun_loaded](../crates/remains-logic/src/native/stage_four/particles.rs#L557) | Rust implementation with shared game objects. |
+| 4 | `fe.graph.Part.step` L141 | Сгенерировано | [logic::Part_step](../crates/remains-logic/src/level_four/block_02.rs#L986) | Native control flow with dynamic properties. |
+| 4 | `fe.graph.Part.step` L141 | Перенесено | [logic::part_step](../crates/remains-logic/src/native/stage_four/particles.rs#L596) | Rust implementation with shared game objects. |
+| 4 | `fe.inter.Appear.chColor` L312 | Сгенерировано | [logic::Appear_chColor](../crates/remains-logic/src/level_four/block_03.rs#L58) | Native control flow with dynamic properties. |
+| 4 | `fe.inter.Appear.chColor` L312 | Перенесено | [logic::appear_ch_color](../crates/remains-logic/src/native/stage_four/appearance.rs#L41) | Rust implementation with shared game objects. |
+| 4 | `fe.inter.Appear.changeHandler` L321 | Сгенерировано | [logic::Appear_changeHandler](../crates/remains-logic/src/level_four/block_03.rs#L89) | Native control flow with dynamic properties. |
+| 4 | `fe.inter.Appear.changeHandler` L321 | Перенесено | [logic::appear_change_handler](../crates/remains-logic/src/native/stage_four/appearance.rs#L70) | Rust implementation with shared game objects. |
+| 4 | `fe.inter.Appear.load` L264 | Сгенерировано | [logic::Appear_load](../crates/remains-logic/src/level_four/block_03.rs#L5) | Native control flow with dynamic properties. |
+| 4 | `fe.inter.Appear.load` L264 | Перенесено | [logic::appear_load](../crates/remains-logic/src/native/stage_four/appearance.rs#L4) | Rust implementation with shared game objects. |
+| 4 | `fe.inter.Appear.openHandler` L330 | Сгенерировано | [logic::Appear_openHandler](../crates/remains-logic/src/level_four/block_03.rs#L130) | Native control flow with dynamic properties. |
+| 4 | `fe.inter.Appear.openHandler` L330 | Перенесено | [logic::appear_open_handler](../crates/remains-logic/src/native/stage_four/appearance.rs#L75) | Rust implementation with shared game objects. |
+| 4 | `fe.inter.Ctr.Ctr` L235 | Сгенерировано | [logic::Ctr_Ctr](../crates/remains-logic/src/level_four/block_03.rs#L166) | Native control flow with dynamic properties. |
+| 4 | `fe.inter.Ctr.Ctr` L235 | Перенесено | [logic::ctr_ctr](../crates/remains-logic/src/native/stage_four/appearance.rs#L80) | Rust implementation with shared game objects. |
+| 4 | `fe.inter.GUI.infoEffText` L1582 | Сгенерировано | [logic::GUI_infoEffText](../crates/remains-logic/src/level_four/block_04.rs#L252) | Native control flow with dynamic properties. |
+| 4 | `fe.inter.GUI.infoEffText` L1582 | Перенесено | [logic::gui_info_eff_text](../crates/remains-logic/src/native/stage_four/hud.rs#L204) | Rust implementation with shared game objects. |
+| 4 | `fe.inter.GUI.infoText` L1556 | Сгенерировано | [logic::GUI_infoText](../crates/remains-logic/src/level_four/block_04.rs#L160) | Native control flow with dynamic properties. |
+| 4 | `fe.inter.GUI.infoText` L1556 | Перенесено | [logic::gui_info_text](../crates/remains-logic/src/native/stage_four/hud.rs#L130) | Rust implementation with shared game objects. |
+| 4 | `fe.inter.GUI.setItems` L903 | Сгенерировано | [logic::GUI_setItems](../crates/remains-logic/src/level_four/block_04.rs#L5) | Native control flow with dynamic properties. |
+| 4 | `fe.inter.GUI.setItems` L903 | Перенесено | [logic::gui_set_items](../crates/remains-logic/src/native/stage_four/hud.rs#L4) | Rust implementation with shared game objects. |
+| 4 | `fe.inter.GUI.setTopText` L1126 | Сгенерировано | [logic::GUI_setTopText](../crates/remains-logic/src/level_four/block_04.rs#L106) | Native control flow with dynamic properties. |
+| 4 | `fe.inter.GUI.setTopText` L1126 | Перенесено | [logic::gui_set_top_text](../crates/remains-logic/src/native/stage_four/hud.rs#L91) | Rust implementation with shared game objects. |
+| 4 | `fe.inter.PipBuck.setPage` L403 | Сгенерировано | [logic::PipBuck_setPage](../crates/remains-logic/src/level_four/block_04.rs#L301) | Native control flow with dynamic properties. |
+| 4 | `fe.inter.PipBuck.setPage` L403 | Перенесено | [logic::pip_buck_set_page](../crates/remains-logic/src/native/stage_four/hud.rs#L237) | Rust implementation with shared game objects. |
+| 4 | `fe.inter.PipPage.page2Click` L878 | Сгенерировано | [logic::PipPage_page2Click](../crates/remains-logic/src/level_four/block_04.rs#L376) | Native control flow with dynamic properties. |
+| 4 | `fe.inter.PipPage.page2Click` L878 | Перенесено | [logic::pip_page_page2_click](../crates/remains-logic/src/native/stage_four/hud.rs#L305) | Rust implementation with shared game objects. |
+| 4 | `fe.inter.PipPage.selCatEvent` L1588 | Сгенерировано | [logic::PipPage_selCatEvent](../crates/remains-logic/src/level_four/block_04.rs#L456) | Native control flow with dynamic properties. |
+| 4 | `fe.inter.PipPage.selCatEvent` L1588 | Перенесено | [logic::pip_page_sel_cat_event](../crates/remains-logic/src/native/stage_four/hud.rs#L367) | Rust implementation with shared game objects. |
+| 4 | `fe.inter.PipPage.setTopText` L1491 | Сгенерировано | [logic::PipPage_setTopText](../crates/remains-logic/src/level_four/block_04.rs#L399) | Native control flow with dynamic properties. |
+| 4 | `fe.inter.PipPage.setTopText` L1491 | Перенесено | [logic::pip_page_set_top_text](../crates/remains-logic/src/native/stage_four/hud.rs#L325) | Rust implementation with shared game objects. |
+| 4 | `fe.inter.PipPageOpt.setStatus` L500 | Сгенерировано | [logic::PipPageOpt_setStatus](../crates/remains-logic/src/level_four/block_04.rs#L484) | Native control flow with dynamic properties. |
+| 4 | `fe.inter.PipPageOpt.setStatus` L500 | Перенесено | [logic::pip_page_opt_set_status](../crates/remains-logic/src/native/stage_four/hud.rs#L386) | Rust implementation with shared game objects. |
+| 4 | `fe.inter.PipPageStat.gotoDef` L1027 | Сгенерировано | [logic::PipPageStat_gotoDef](../crates/remains-logic/src/level_four/block_04.rs#L536) | Native control flow with dynamic properties. |
+| 4 | `fe.inter.PipPageStat.gotoDef` L1027 | Перенесено | [logic::pip_page_stat_goto_def](../crates/remains-logic/src/native/stage_four/hud.rs#L427) | Rust implementation with shared game objects. |
+| 4 | `fe.inter.Sats.act` L306 | Сгенерировано | [logic::Sats_act](../crates/remains-logic/src/level_four/block_05.rs#L47) | Native control flow with dynamic properties. |
+| 4 | `fe.inter.Sats.act` L306 | Перенесено | [logic::sats_act](../crates/remains-logic/src/native/stage_four/targeting.rs#L16) | Rust implementation with shared game objects. |
+| 4 | `fe.inter.Sats.clearAll` L222 | Сгенерировано | [logic::Sats_clearAll](../crates/remains-logic/src/level_four/block_05.rs#L5) | Native control flow with dynamic properties. |
+| 4 | `fe.inter.Sats.clearAll` L222 | Перенесено | [logic::sats_clear_all](../crates/remains-logic/src/native/stage_four/targeting.rs#L4) | Rust implementation with shared game objects. |
+| 4 | `fe.inter.Stand.createArmorList` L261 | Сгенерировано | [logic::Stand_createArmorList](../crates/remains-logic/src/level_four/block_05.rs#L722) | Native control flow with dynamic properties. |
+| 4 | `fe.inter.Stand.createArmorList` L261 | Перенесено | [logic::stand_create_armor_list](../crates/remains-logic/src/native/stage_four/targeting.rs#L413) | Rust implementation with shared game objects. |
+| 4 | `fe.inter.Stand.createArtList` L242 | Сгенерировано | [logic::Stand_createArtList](../crates/remains-logic/src/level_four/block_05.rs#L654) | Native control flow with dynamic properties. |
+| 4 | `fe.inter.Stand.createArtList` L242 | Перенесено | [logic::stand_create_art_list](../crates/remains-logic/src/native/stage_four/targeting.rs#L361) | Rust implementation with shared game objects. |
+| 4 | `fe.inter.Stand.createWeaponLists` L123 | Сгенерировано | [logic::Stand_createWeaponLists](../crates/remains-logic/src/level_four/block_05.rs#L113) | Native control flow with dynamic properties. |
+| 4 | `fe.inter.Stand.createWeaponLists` L123 | Перенесено | [logic::stand_create_weapon_lists](../crates/remains-logic/src/native/stage_four/targeting.rs#L33) | Rust implementation with shared game objects. |
+| 4 | `fe.loc.Area.Area` L67 | Сгенерировано | [logic::Area_Area](../crates/remains-logic/src/level_four/block_06.rs#L5) | Native control flow with dynamic properties. |
+| 4 | `fe.loc.Area.Area` L67 | Перенесено | [logic::area_area](../crates/remains-logic/src/native/stage_four/locations.rs#L4) | Rust implementation with shared game objects. |
+| 4 | `fe.loc.Location.Location` L261 | Сгенерировано | [logic::Location_Location](../crates/remains-logic/src/level_four/block_06.rs#L456) | Native control flow with dynamic properties. |
+| 4 | `fe.loc.Location.Location` L261 | Перенесено | [logic::location_location](../crates/remains-logic/src/native/stage_four/locations.rs#L284) | Rust implementation with shared game objects. |
+| 4 | `fe.loc.Location.rebuild` L2600 | Сгенерировано | [logic::Location_rebuild](../crates/remains-logic/src/level_four/block_06.rs#L582) | Native control flow with dynamic properties. |
+| 4 | `fe.loc.Location.rebuild` L2600 | Перенесено | [logic::location_rebuild](../crates/remains-logic/src/native/stage_four/locations.rs#L374) | Rust implementation with shared game objects. |
+| 4 | `fe.loc.Trap.getXmlParam` L74 | Сгенерировано | [logic::Trap_getXmlParam](../crates/remains-logic/src/level_four/block_06.rs#L589) | Native control flow with dynamic properties. |
+| 4 | `fe.loc.Trap.getXmlParam` L74 | Перенесено | [logic::trap_get_xml_param](../crates/remains-logic/src/native/stage_four/locations.rs#L381) | Rust implementation with shared game objects. |
+| 4 | `fe.unit.Armor.getXmlParam` L195 | Сгенерировано | [logic::Armor_getXmlParam](../crates/remains-logic/src/level_four/block_07.rs#L5) | Native control flow with dynamic properties. |
+| 4 | `fe.unit.Armor.getXmlParam` L195 | Перенесено | [logic::armor_get_xml_param](../crates/remains-logic/src/native/stage_four/equipment.rs#L4) | Rust implementation with shared game objects. |
+| 4 | `fe.unit.Spell.Spell` L71 | Сгенерировано | [logic::Spell_Spell](../crates/remains-logic/src/level_four/block_07.rs#L191) | Native control flow with dynamic properties. |
+| 4 | `fe.unit.Spell.Spell` L71 | Перенесено | [logic::spell_spell](../crates/remains-logic/src/native/stage_four/equipment.rs#L153) | Rust implementation with shared game objects. |
+| 4 | `fe.unit.Unit.alarma` L4262 | Сгенерировано | [logic::Unit_alarma](../crates/remains-logic/src/level_four/block_08.rs#L913) | Native control flow with dynamic properties. |
+| 4 | `fe.unit.Unit.alarma` L4262 | Перенесено | [logic::unit_alarma](../crates/remains-logic/src/native/stage_four/units.rs#L675) | Rust implementation with shared game objects. |
+| 4 | `fe.unit.Unit.findCel` L4643 | Сгенерировано | [logic::Unit_findCel](../crates/remains-logic/src/level_four/block_08.rs#L964) | Native control flow with dynamic properties. |
+| 4 | `fe.unit.Unit.findCel` L4643 | Перенесено | [logic::unit_find_cel](../crates/remains-logic/src/native/stage_four/units.rs#L705) | Rust implementation with shared game objects. |
+| 4 | `fe.unit.Unit.getXmlParam` L964 | Сгенерировано | [logic::Unit_getXmlParam](../crates/remains-logic/src/level_four/block_08.rs#L5) | Native control flow with dynamic properties. |
+| 4 | `fe.unit.Unit.getXmlParam` L964 | Перенесено | [logic::unit_get_xml_param](../crates/remains-logic/src/native/stage_four/units.rs#L4) | Rust implementation with shared game objects. |
+| 4 | `fe.unit.Unit.initBurn` L4469 | Сгенерировано | [logic::Unit_initBurn](../crates/remains-logic/src/level_four/block_08.rs#L944) | Native control flow with dynamic properties. |
+| 4 | `fe.unit.Unit.initBurn` L4469 | Перенесено | [logic::unit_init_burn](../crates/remains-logic/src/native/stage_four/units.rs#L686) | Rust implementation with shared game objects. |
+| 4 | `fe.unit.Unit.outLoc` L1882 | Сгенерировано | [logic::Unit_outLoc](../crates/remains-logic/src/level_four/block_08.rs#L855) | Native control flow with dynamic properties. |
+| 4 | `fe.unit.Unit.outLoc` L1882 | Перенесено | [logic::unit_out_loc](../crates/remains-logic/src/native/stage_four/units.rs#L651) | Rust implementation with shared game objects. |
 | 4 | `fe.unit.Unit.outLoc` L1882 | Частично | [sim::tick_land](../crates/remains-sim/src/travel.rs#L76) | Open XY exits only. Doors and scripted restrictions pending. |
+| 4 | `fe.unit.Unit.setPos` L1871 | Сгенерировано | [logic::Unit_setPos](../crates/remains-logic/src/level_four/block_08.rs#L819) | Native control flow with dynamic properties. |
+| 4 | `fe.unit.Unit.setPos` L1871 | Перенесено | [logic::unit_set_pos](../crates/remains-logic/src/native/stage_four/units.rs#L632) | Rust implementation with shared game objects. |
+| 4 | `fe.unit.UnitAIRobot.setHero` L61 | Сгенерировано | [logic::UnitAIRobot_setHero](../crates/remains-logic/src/level_four/block_09.rs#L5) | Native control flow with dynamic properties. |
+| 4 | `fe.unit.UnitAIRobot.setHero` L61 | Перенесено | [logic::unit_ai_robot_set_hero](../crates/remains-logic/src/native/stage_four/enemies.rs#L4) | Rust implementation with shared game objects. |
+| 4 | `fe.unit.UnitAlicorn.castShit` L1090 | Сгенерировано | [logic::UnitAlicorn_castShit](../crates/remains-logic/src/level_four/block_10.rs#L57) | Native control flow with dynamic properties. |
+| 4 | `fe.unit.UnitAlicorn.castShit` L1090 | Перенесено | [logic::unit_alicorn_cast_shit](../crates/remains-logic/src/native/stage_four/abilities.rs#L28) | Rust implementation with shared game objects. |
+| 4 | `fe.unit.UnitAlicorn.telepat` L403 | Сгенерировано | [logic::UnitAlicorn_telepat](../crates/remains-logic/src/level_four/block_10.rs#L5) | Native control flow with dynamic properties. |
+| 4 | `fe.unit.UnitAlicorn.telepat` L403 | Перенесено | [logic::unit_alicorn_telepat](../crates/remains-logic/src/native/stage_four/abilities.rs#L4) | Rust implementation with shared game objects. |
+| 4 | `fe.unit.UnitAnt.setHero` L66 | Сгенерировано | [logic::UnitAnt_setHero](../crates/remains-logic/src/level_four/block_09.rs#L21) | Native control flow with dynamic properties. |
+| 4 | `fe.unit.UnitAnt.setHero` L66 | Перенесено | [logic::unit_ant_set_hero](../crates/remains-logic/src/native/stage_four/enemies.rs#L12) | Rust implementation with shared game objects. |
+| 4 | `fe.unit.UnitBat.setHero` L52 | Сгенерировано | [logic::UnitBat_setHero](../crates/remains-logic/src/level_four/block_09.rs#L37) | Native control flow with dynamic properties. |
+| 4 | `fe.unit.UnitBat.setHero` L52 | Перенесено | [logic::unit_bat_set_hero](../crates/remains-logic/src/native/stage_four/enemies.rs#L20) | Rust implementation with shared game objects. |
+| 4 | `fe.unit.UnitBloat.setHero` L115 | Сгенерировано | [logic::UnitBloat_setHero](../crates/remains-logic/src/level_four/block_09.rs#L65) | Native control flow with dynamic properties. |
+| 4 | `fe.unit.UnitBloat.setHero` L115 | Перенесено | [logic::unit_bloat_set_hero](../crates/remains-logic/src/native/stage_four/enemies.rs#L28) | Rust implementation with shared game objects. |
+| 4 | `fe.unit.UnitEncl.addVisual` L49 | Сгенерировано | [logic::UnitEncl_addVisual](../crates/remains-logic/src/level_four/block_11.rs#L5) | Native control flow with dynamic properties. |
+| 4 | `fe.unit.UnitEncl.addVisual` L49 | Перенесено | [logic::unit_encl_add_visual](../crates/remains-logic/src/native/stage_four/visuals.rs#L4) | Rust implementation with shared game objects. |
+| 4 | `fe.unit.UnitFish.setHero` L48 | Сгенерировано | [logic::UnitFish_setHero](../crates/remains-logic/src/level_four/block_09.rs#L81) | Native control flow with dynamic properties. |
+| 4 | `fe.unit.UnitFish.setHero` L48 | Перенесено | [logic::unit_fish_set_hero](../crates/remains-logic/src/native/stage_four/enemies.rs#L36) | Rust implementation with shared game objects. |
+| 4 | `fe.unit.UnitMWall.control` L58 | Сгенерировано | [logic::UnitMWall_control](../crates/remains-logic/src/level_four/block_10.rs#L66) | Native control flow with dynamic properties. |
+| 4 | `fe.unit.UnitMWall.control` L58 | Перенесено | [logic::unit_m_wall_control](../crates/remains-logic/src/native/stage_four/abilities.rs#L37) | Rust implementation with shared game objects. |
+| 4 | `fe.unit.UnitMWall.setNull` L71 | Сгенерировано | [logic::UnitMWall_setNull](../crates/remains-logic/src/level_four/block_10.rs#L87) | Native control flow with dynamic properties. |
+| 4 | `fe.unit.UnitMWall.setNull` L71 | Перенесено | [logic::unit_m_wall_set_null](../crates/remains-logic/src/native/stage_four/abilities.rs#L58) | Rust implementation with shared game objects. |
+| 4 | `fe.unit.UnitMerc.addVisual` L38 | Сгенерировано | [logic::UnitMerc_addVisual](../crates/remains-logic/src/level_four/block_11.rs#L31) | Native control flow with dynamic properties. |
+| 4 | `fe.unit.UnitMerc.addVisual` L38 | Перенесено | [logic::unit_merc_add_visual](../crates/remains-logic/src/native/stage_four/visuals.rs#L30) | Rust implementation with shared game objects. |
+| 4 | `fe.unit.UnitMerc.remVisual` L65 | Сгенерировано | [logic::UnitMerc_remVisual](../crates/remains-logic/src/level_four/block_11.rs#L74) | Native control flow with dynamic properties. |
+| 4 | `fe.unit.UnitMerc.remVisual` L65 | Перенесено | [logic::unit_merc_rem_visual](../crates/remains-logic/src/native/stage_four/visuals.rs#L73) | Rust implementation with shared game objects. |
+| 4 | `fe.unit.UnitMerc.setWeaponPos` L95 | Сгенерировано | [logic::UnitMerc_setWeaponPos](../crates/remains-logic/src/level_four/block_11.rs#L98) | Native control flow with dynamic properties. |
+| 4 | `fe.unit.UnitMerc.setWeaponPos` L95 | Перенесено | [logic::unit_merc_set_weapon_pos](../crates/remains-logic/src/native/stage_four/visuals.rs#L97) | Rust implementation with shared game objects. |
+| 4 | `fe.unit.UnitMonstrik.setHero` L69 | Сгенерировано | [logic::UnitMonstrik_setHero](../crates/remains-logic/src/level_four/block_09.rs#L114) | Native control flow with dynamic properties. |
+| 4 | `fe.unit.UnitMonstrik.setHero` L69 | Перенесено | [logic::unit_monstrik_set_hero](../crates/remains-logic/src/native/stage_four/enemies.rs#L44) | Rust implementation with shared game objects. |
+| 4 | `fe.unit.UnitNPC.findCel` L444 | Сгенерировано | [logic::UnitNPC_findCel](../crates/remains-logic/src/level_four/block_10.rs#L95) | Native control flow with dynamic properties. |
+| 4 | `fe.unit.UnitNPC.findCel` L444 | Перенесено | [logic::unit_npc_find_cel](../crates/remains-logic/src/native/stage_four/abilities.rs#L64) | Rust implementation with shared game objects. |
+| 4 | `fe.unit.UnitPet.atk` L435 | Сгенерировано | [logic::UnitPet_atk](../crates/remains-logic/src/level_four/block_10.rs#L336) | Native control flow with dynamic properties. |
+| 4 | `fe.unit.UnitPet.atk` L435 | Перенесено | [logic::unit_pet_atk](../crates/remains-logic/src/native/stage_four/abilities.rs#L165) | Rust implementation with shared game objects. |
+| 4 | `fe.unit.UnitPet.findCel` L375 | Сгенерировано | [logic::UnitPet_findCel](../crates/remains-logic/src/level_four/block_10.rs#L150) | Native control flow with dynamic properties. |
+| 4 | `fe.unit.UnitPet.findCel` L375 | Перенесено | [logic::unit_pet_find_cel](../crates/remains-logic/src/native/stage_four/abilities.rs#L87) | Rust implementation with shared game objects. |
+| 4 | `fe.unit.UnitPlayer.addVisual` L679 | Сгенерировано | [logic::UnitPlayer_addVisual](../crates/remains-logic/src/level_four/block_12.rs#L65) | Native control flow with dynamic properties. |
+| 4 | `fe.unit.UnitPlayer.addVisual` L679 | Перенесено | [logic::unit_player_add_visual](../crates/remains-logic/src/native/stage_four/player.rs#L58) | Rust implementation with shared game objects. |
+| 4 | `fe.unit.UnitPlayer.changeWeaponNow` L3672 | Сгенерировано | [logic::UnitPlayer_changeWeaponNow](../crates/remains-logic/src/level_four/block_12.rs#L101) | Native control flow with dynamic properties. |
+| 4 | `fe.unit.UnitPlayer.changeWeaponNow` L3672 | Перенесено | [logic::unit_player_change_weapon_now](../crates/remains-logic/src/native/stage_four/player.rs#L94) | Rust implementation with shared game objects. |
+| 4 | `fe.unit.UnitPlayer.controlOff` L2038 | Сгенерировано | [logic::UnitPlayer_controlOff](../crates/remains-logic/src/level_four/block_12.rs#L77) | Native control flow with dynamic properties. |
+| 4 | `fe.unit.UnitPlayer.controlOff` L2038 | Перенесено | [logic::unit_player_control_off](../crates/remains-logic/src/native/stage_four/player.rs#L70) | Rust implementation with shared game objects. |
+| 4 | `fe.unit.UnitPlayer.setNull` L501 | Сгенерировано | [logic::UnitPlayer_setNull](../crates/remains-logic/src/level_four/block_12.rs#L5) | Native control flow with dynamic properties. |
+| 4 | `fe.unit.UnitPlayer.setNull` L501 | Перенесено | [logic::unit_player_set_null](../crates/remains-logic/src/native/stage_four/player.rs#L4) | Rust implementation with shared game objects. |
+| 4 | `fe.unit.UnitZebra.animate` L35 | Сгенерировано | [logic::UnitZebra_animate](../crates/remains-logic/src/level_four/block_11.rs#L168) | Native control flow with dynamic properties. |
+| 4 | `fe.unit.UnitZebra.animate` L35 | Перенесено | [logic::unit_zebra_animate](../crates/remains-logic/src/native/stage_four/visuals.rs#L132) | Rust implementation with shared game objects. |
+| 4 | `fe.unit.UnitZombie.setHero` L135 | Сгенерировано | [logic::UnitZombie_setHero](../crates/remains-logic/src/level_four/block_09.rs#L138) | Native control flow with dynamic properties. |
+| 4 | `fe.unit.UnitZombie.setHero` L135 | Перенесено | [logic::unit_zombie_set_hero](../crates/remains-logic/src/native/stage_four/enemies.rs#L54) | Rust implementation with shared game objects. |
+| 4 | `fe.unit.VirtualUnit.die` L60 | Сгенерировано | [logic::VirtualUnit_die](../crates/remains-logic/src/level_four/block_10.rs#L349) | Native control flow with dynamic properties. |
+| 4 | `fe.unit.VirtualUnit.die` L60 | Перенесено | [logic::virtual_unit_die](../crates/remains-logic/src/native/stage_four/abilities.rs#L177) | Rust implementation with shared game objects. |
+| 4 | `fe.weapon.WClub.setPers` L201 | Сгенерировано | [logic::WClub_setPers](../crates/remains-logic/src/level_four/block_13.rs#L5) | Native control flow with dynamic properties. |
+| 4 | `fe.weapon.WClub.setPers` L201 | Перенесено | [logic::w_club_set_pers](../crates/remains-logic/src/native/stage_four/weapons.rs#L4) | Rust implementation with shared game objects. |
+| 4 | `fe.weapon.WMagic.setPers` L92 | Сгенерировано | [logic::WMagic_setPers](../crates/remains-logic/src/level_four/block_13.rs#L39) | Native control flow with dynamic properties. |
+| 4 | `fe.weapon.WMagic.setPers` L92 | Перенесено | [logic::w_magic_set_pers](../crates/remains-logic/src/native/stage_four/weapons.rs#L32) | Rust implementation with shared game objects. |
+| 4 | `fe.weapon.WPaint.setPaint` L97 | Сгенерировано | [logic::WPaint_setPaint](../crates/remains-logic/src/level_four/block_13.rs#L94) | Native control flow with dynamic properties. |
+| 4 | `fe.weapon.WPaint.setPaint` L97 | Перенесено | [logic::w_paint_set_paint](../crates/remains-logic/src/native/stage_four/weapons.rs#L71) | Rust implementation with shared game objects. |
+| 4 | `fe.weapon.WThrow.setTrass` L222 | Сгенерировано | [logic::WThrow_setTrass](../crates/remains-logic/src/level_four/block_13.rs#L120) | Native control flow with dynamic properties. |
+| 4 | `fe.weapon.WThrow.setTrass` L222 | Перенесено | [logic::w_throw_set_trass](../crates/remains-logic/src/native/stage_four/weapons.rs#L93) | Rust implementation with shared game objects. |
+| 4 | `fe.weapon.Weapon.getXmlParam` L401 | Сгенерировано | [logic::Weapon_getXmlParam](../crates/remains-logic/src/level_four/block_13.rs#L349) | Native control flow with dynamic properties. |
+| 4 | `fe.weapon.Weapon.getXmlParam` L401 | Перенесено | [logic::weapon_get_xml_param](../crates/remains-logic/src/native/stage_four/weapons.rs#L227) | Rust implementation with shared game objects. |
+| 4 | `fe.weapon.Weapon.reloadWeapon` L1706 | Сгенерировано | [logic::Weapon_reloadWeapon](../crates/remains-logic/src/level_four/block_13.rs#L1032) | Native control flow with dynamic properties. |
+| 4 | `fe.weapon.Weapon.reloadWeapon` L1706 | Перенесено | [logic::weapon_reload_weapon](../crates/remains-logic/src/native/stage_four/weapons.rs#L714) | Rust implementation with shared game objects. |
+| 4 | `fe.weapon.Weapon.setTrass` L1641 | Сгенерировано | [logic::Weapon_setTrass](../crates/remains-logic/src/level_four/block_13.rs#L923) | Native control flow with dynamic properties. |
+| 4 | `fe.weapon.Weapon.setTrass` L1641 | Перенесено | [logic::weapon_set_trass](../crates/remains-logic/src/native/stage_four/weapons.rs#L680) | Rust implementation with shared game objects. |
 | 5 | `fe.inter.Camera.setZoom` L104 | Частично | [client::cycle](../crates/remains-client/src/camera.rs#L28) | Native view, cover and fit using the logical stage. No menu persistence. |
 | 6 | `fe.graph.Grafon.drawLoc` L357 | Частично | [import::lights](../crates/remains-import/src/player/scenery.rs#L229) | Static light overlays from the corresponding back_*_l clips. No dynamic occlusion. |
 | 6 | `fe.graph.Grafon.drawLoc` L357 | Частично | [import::compose](../crates/remains-import/src/textures.rs#L301) | Material fills, back objects, layered stair and ladder clips. Border masks pending. |
@@ -1705,13 +1843,12 @@
 
 ## В плане
 
-- Уровень 4 · `fe.unit.Unit.getXmlParam` L964 — Параметры тела и скорости из данных персонажа
 - Уровень 9 · `fe.unit.UnitPlayer.changeArmor` L3748 — Выбор слоёв экипировки
 - Уровень 22 · `fe.loc.Location.setObjects` L1012 — Объекты и триггеры комнаты
 
 ## Обновление
 
-Над функцией Rust поставьте строку вида `// @as3 partial fe.unit.Unit.run | Player motion only.` Имена методов разделяются пробелами. Допустимы `partial`, `ported`, `verified`. Статус `generated` выставляет генератор уровней 1–3. Для `verified` укажите проверку в комментарии. Перенесённые задачи удалите из NEXT в генераторе.
+Над функцией Rust поставьте строку вида `// @as3 partial fe.unit.Unit.run | Player motion only.` Имена методов разделяются пробелами. Допустимы `partial`, `ported`, `verified`. Статус `generated` выставляет генератор уровней 1–4. Для `verified` укажите проверку в комментарии. Перенесённые задачи удалите из NEXT в генераторе.
 
 После `cargo fmt` запустите `python tools/porting_map.py`. Опция `--check` проверяет актуальность без записи. Требуются Python 3.9+ и [локальная выгрузка FFDec](extraction.md). Для сборки клиента они не нужны.
 
@@ -1731,10 +1868,10 @@
 
 </details>
 
-<details><summary>fe.MainMenu (22/42)</summary>
+<details><summary>fe.MainMenu (23/42)</summary>
 
-- **Перенесено** — `mainMenuOn`, `funNewGame`, `funOver`, `funOut`, `setLangButtons`, `setMainButton`, `setMenuSize`, `setScrollInfo`, `mainLoadOff`, `funLoadCancel`, `selectHandler`, `mainNewOn`, `mainNewOff`, `funAdv`, `funAdvR`, `funNewCancel`, `funNewDif`, `updNewMode`, `infoMode`, `showButtons`, `funAboutOk`, `log`
-- **Без отметки** — `MainMenu`, `mainMenuOff`, `funLoadGame`, `funContGame`, `setMainLang`, `resizeDisplay`, `mainLoadOn`, `funLoadSlot`, `funOverSlot`, `funLoadFile`, `completeHandler`, `funNewOk`, `funNewVid`, `funVidOk`, `infoOpt`, `funOpt`, `funLang`, `funAbout`, `step`, `mainStep`
+- **Перенесено** — `mainMenuOn`, `funNewGame`, `funOver`, `funOut`, `setLangButtons`, `setMainButton`, `setMenuSize`, `setScrollInfo`, `mainLoadOff`, `funLoadCancel`, `selectHandler`, `mainNewOn`, `mainNewOff`, `funAdv`, `funAdvR`, `funNewCancel`, `funNewDif`, `updNewMode`, `infoMode`, `infoOpt`, `showButtons`, `funAboutOk`, `log`
+- **Без отметки** — `MainMenu`, `mainMenuOff`, `funLoadGame`, `funContGame`, `setMainLang`, `resizeDisplay`, `mainLoadOn`, `funLoadSlot`, `funOverSlot`, `funLoadFile`, `completeHandler`, `funNewOk`, `funNewVid`, `funVidOk`, `funOpt`, `funLang`, `funAbout`, `step`, `mainStep`
 
 </details>
 
@@ -1750,10 +1887,9 @@
 
 </details>
 
-<details><summary>fe.Res (16/18)</summary>
+<details><summary>fe.Res (18/18)</summary>
 
-- **Перенесено** — `Res`, `istxt`, `txt`, `messText`, `advText`, `repText`, `namesArr`, `lpName`, `getDate`, `numb`, `addKeys`, `formatText`, `gameTime`, `rainbow`, `getVis`, `getClass`
-- **Без отметки** — `guiText`, `pipText`
+- **Перенесено** — `Res`, `istxt`, `txt`, `guiText`, `pipText`, `messText`, `advText`, `repText`, `namesArr`, `lpName`, `getDate`, `numb`, `addKeys`, `formatText`, `gameTime`, `rainbow`, `getVis`, `getClass`
 
 </details>
 
@@ -1789,17 +1925,16 @@
 
 </details>
 
-<details><summary>fe.graph.Emitter (2/4)</summary>
+<details><summary>fe.graph.Emitter (3/4)</summary>
 
-- **Перенесено** — `Emitter`, `init`
-- **Без отметки** — `emit`, `cast`
+- **Перенесено** — `Emitter`, `init`, `cast`
+- **Без отметки** — `emit`
 
 </details>
 
-<details><summary>fe.graph.GrLoader (2/3)</summary>
+<details><summary>fe.graph.GrLoader (3/3)</summary>
 
-- **Перенесено** — `GrLoader`, `funProgress`
-- **Без отметки** — `funLoaded`
+- **Перенесено** — `GrLoader`, `funLoaded`, `funProgress`
 
 </details>
 
@@ -1817,17 +1952,16 @@
 
 </details>
 
-<details><summary>fe.graph.Part (5/6)</summary>
+<details><summary>fe.graph.Part (6/6)</summary>
 
-- **Перенесено** — `Part`, `setNull`, `initBlit`, `blit`, `initVis`
-- **Без отметки** — `step`
+- **Перенесено** — `Part`, `setNull`, `initBlit`, `blit`, `initVis`, `step`
 
 </details>
 
-<details><summary>fe.inter.Appear (9/22)</summary>
+<details><summary>fe.inter.Appear (13/22)</summary>
 
-- **Перенесено** — `funcOn`, `funcOff`, `setColors`, `setTransforms`, `colorToTransform`, `setRGB`, `changeHair1`, `chBut`, `setColor`
-- **Без отметки** — `Appear`, `setLang`, `attach`, `detach`, `buttonOk`, `buttonCancel`, `buttonDef`, `save`, `saveOst`, `load`, `chColor`, `changeHandler`, `openHandler`
+- **Перенесено** — `funcOn`, `funcOff`, `setColors`, `setTransforms`, `load`, `colorToTransform`, `setRGB`, `chColor`, `changeHandler`, `openHandler`, `changeHair1`, `chBut`, `setColor`
+- **Без отметки** — `Appear`, `setLang`, `attach`, `detach`, `buttonOk`, `buttonCancel`, `buttonDef`, `save`, `saveOst`
 
 </details>
 
@@ -1845,31 +1979,31 @@
 
 </details>
 
-<details><summary>fe.inter.Ctr (22/24)</summary>
+<details><summary>fe.inter.Ctr (23/24)</summary>
 
-- **Перенесено** — `clearAll`, `setKeyboard`, `step`, `updateKeys`, `gotoDef`, `save`, `load`, `checkKey`, `retKey`, `permissKey`, `requestKey`, `requestOk`, `onMouseMove1`, `onMouseDown1`, `onMouseUp1`, `onRightMouse`, `onRightMouseDown1`, `onRightMouseUp1`, `onMiddleMouseDown1`, `onMiddleMouseUp1`, `onMouseWheel1`, `onKeyboardUpEvent`
-- **Без отметки** — `Ctr`, `onKeyboardDownEvent`
-
-</details>
-
-<details><summary>fe.inter.GUI (27/44)</summary>
-
-- **Перенесено** — `resizeScreen`, `setFavs`, `setStatus`, `setSelector`, `hpBarOnOff`, `allOff`, `setHolder`, `setWeapon`, `setOd`, `setHp`, `setVisibility`, `setMana`, `setXp`, `setOtstup`, `setPet`, `setEffects`, `dif`, `diflock`, `showPortCel`, `remStr`, `messText`, `hpBarBoss`, `scrollClick`, `dialText`, `impMess`, `critHP`, `setSats`
-- **Без отметки** — `GUI`, `showSelector`, `unshowSelector`, `allOn`, `setItems`, `offCelObj`, `setTopText`, `setCelObj`, `setAll`, `infoText`, `infoEffText`, `bulb`, `floatText`, `informText`, `dialog`, `showHelp`, `step`
+- **Перенесено** — `Ctr`, `clearAll`, `setKeyboard`, `step`, `updateKeys`, `gotoDef`, `save`, `load`, `checkKey`, `retKey`, `permissKey`, `requestKey`, `requestOk`, `onMouseMove1`, `onMouseDown1`, `onMouseUp1`, `onRightMouse`, `onRightMouseDown1`, `onRightMouseUp1`, `onMiddleMouseDown1`, `onMiddleMouseUp1`, `onMouseWheel1`, `onKeyboardUpEvent`
+- **Без отметки** — `onKeyboardDownEvent`
 
 </details>
 
-<details><summary>fe.inter.PipBuck (15/24)</summary>
+<details><summary>fe.inter.GUI (31/44)</summary>
 
-- **Перенесено** — `setButtons`, `snd`, `resizeScreen`, `assignKey`, `helpShow`, `helpUnshow`, `massShow`, `massUnshow`, `setRPanel`, `ritem1`, `ritem2`, `ritem3`, `med`, `setArmor`, `step`
-- **Без отметки** — `PipBuck`, `updateLang`, `toNormalMode`, `pageClick`, `pipClose`, `onoff`, `supply`, `setPage`, `allItems`
+- **Перенесено** — `resizeScreen`, `setFavs`, `setStatus`, `setSelector`, `hpBarOnOff`, `allOff`, `setHolder`, `setWeapon`, `setOd`, `setItems`, `setHp`, `setVisibility`, `setMana`, `setXp`, `setOtstup`, `setPet`, `setTopText`, `setEffects`, `dif`, `diflock`, `showPortCel`, `infoText`, `infoEffText`, `remStr`, `messText`, `hpBarBoss`, `scrollClick`, `dialText`, `impMess`, `critHP`, `setSats`
+- **Без отметки** — `GUI`, `showSelector`, `unshowSelector`, `allOn`, `offCelObj`, `setCelObj`, `setAll`, `bulb`, `floatText`, `informText`, `dialog`, `showHelp`, `step`
 
 </details>
 
-<details><summary>fe.inter.PipPage (26/37)</summary>
+<details><summary>fe.inter.PipBuck (16/24)</summary>
 
-- **Перенесено** — `setStyle`, `yel`, `red`, `pink`, `mass`, `blue`, `addVar`, `setButtons`, `setStatus`, `setSubPages`, `setSigns`, `setStatItem`, `statInfo`, `itemClick`, `itemRightClick`, `setStatItems`, `setIco`, `checkQuest`, `initCats`, `setCats`, `selCat`, `checkCat`, `statScroll`, `onMouseWheel1`, `scroll`, `step`
-- **Без отметки** — `PipPage`, `effStr`, `infoStr`, `updateLang`, `page2Click`, `infoItem`, `craftInfo`, `infoQuest`, `factor`, `setTopText`, `selCatEvent`
+- **Перенесено** — `setButtons`, `snd`, `resizeScreen`, `setPage`, `assignKey`, `helpShow`, `helpUnshow`, `massShow`, `massUnshow`, `setRPanel`, `ritem1`, `ritem2`, `ritem3`, `med`, `setArmor`, `step`
+- **Без отметки** — `PipBuck`, `updateLang`, `toNormalMode`, `pageClick`, `pipClose`, `onoff`, `supply`, `allItems`
+
+</details>
+
+<details><summary>fe.inter.PipPage (29/37)</summary>
+
+- **Перенесено** — `setStyle`, `yel`, `red`, `pink`, `mass`, `blue`, `addVar`, `page2Click`, `setButtons`, `setStatus`, `setSubPages`, `setSigns`, `setStatItem`, `statInfo`, `itemClick`, `itemRightClick`, `setStatItems`, `setIco`, `setTopText`, `checkQuest`, `initCats`, `setCats`, `selCatEvent`, `selCat`, `checkCat`, `statScroll`, `onMouseWheel1`, `scroll`, `step`
+- **Без отметки** — `PipPage`, `effStr`, `infoStr`, `updateLang`, `infoItem`, `craftInfo`, `infoQuest`, `factor`
 
 </details>
 
@@ -1900,17 +2034,17 @@
 
 </details>
 
-<details><summary>fe.inter.PipPageOpt (4/18)</summary>
+<details><summary>fe.inter.PipPageOpt (5/18)</summary>
 
-- **Перенесено** — `setVisKey`, `unshowSetKey`, `optScroll`, `selectHandler`
-- **Без отметки** — `PipPageOpt`, `saveObj`, `showSaveInfo`, `setSubPages`, `setStatItem`, `showSetKey`, `setStatus`, `updateLang`, `optCheck`, `itemClick`, `transOk`, `completeHandler`, `gotoDef`, `statInfo`
+- **Перенесено** — `setVisKey`, `unshowSetKey`, `setStatus`, `optScroll`, `selectHandler`
+- **Без отметки** — `PipPageOpt`, `saveObj`, `showSaveInfo`, `setSubPages`, `setStatItem`, `showSetKey`, `updateLang`, `optCheck`, `itemClick`, `transOk`, `completeHandler`, `gotoDef`, `statInfo`
 
 </details>
 
-<details><summary>fe.inter.PipPageStat (2/12)</summary>
+<details><summary>fe.inter.PipPageStat (3/12)</summary>
 
-- **Перенесено** — `setSigns`, `unselSkill`
-- **Без отметки** — `PipPageStat`, `setSubPages`, `setStatItem`, `statInfo`, `selSkill`, `showBottext`, `itemClick`, `itemRightClick`, `transOk`, `gotoDef`
+- **Перенесено** — `setSigns`, `unselSkill`, `gotoDef`
+- **Без отметки** — `PipPageStat`, `setSubPages`, `setStatItem`, `statInfo`, `selSkill`, `showBottext`, `itemClick`, `itemRightClick`, `transOk`
 
 </details>
 
@@ -1935,10 +2069,10 @@
 
 </details>
 
-<details><summary>fe.inter.Sats (7/17)</summary>
+<details><summary>fe.inter.Sats (9/17)</summary>
 
-- **Перенесено** — `Sats`, `getReady`, `getPrec`, `drawUnit`, `mOver`, `mOut`, `offUnits`
-- **Без отметки** — `onoff`, `step`, `step2`, `clearAll`, `setCel`, `unsetCel`, `act`, `getUnits`, `mMove`, `trass`
+- **Перенесено** — `Sats`, `clearAll`, `getReady`, `act`, `getPrec`, `drawUnit`, `mOver`, `mOut`, `offUnits`
+- **Без отметки** — `onoff`, `step`, `step2`, `setCel`, `unsetCel`, `getUnits`, `mMove`, `trass`
 
 </details>
 
@@ -1948,17 +2082,17 @@
 
 </details>
 
-<details><summary>fe.inter.Stand (4/16)</summary>
+<details><summary>fe.inter.Stand (7/16)</summary>
 
-- **Перенесено** — `showWeapon`, `setButtons`, `itemOut`, `resizeScreen`
-- **Без отметки** — `Stand`, `standClose`, `standBut`, `createWeaponLists`, `createArtList`, `createArmorList`, `showMass`, `showWeaponList`, `itemClick`, `itemOver`, `itemOver2`, `onoff`
+- **Перенесено** — `createWeaponLists`, `createArtList`, `createArmorList`, `showWeapon`, `setButtons`, `itemOut`, `resizeScreen`
+- **Без отметки** — `Stand`, `standClose`, `standBut`, `showMass`, `showWeaponList`, `itemClick`, `itemOver`, `itemOver2`, `onoff`
 
 </details>
 
-<details><summary>fe.loc.Area (3/8)</summary>
+<details><summary>fe.loc.Area (4/8)</summary>
 
-- **Перенесено** — `save`, `setSize`, `setLift`
-- **Без отметки** — `Area`, `command`, `step`, `damTiles`, `teleport`
+- **Перенесено** — `Area`, `save`, `setSize`, `setLift`
+- **Без отметки** — `command`, `step`, `damTiles`, `teleport`
 
 </details>
 
@@ -2019,12 +2153,12 @@
 
 </details>
 
-<details><summary>fe.loc.Location (45/74)</summary>
+<details><summary>fe.loc.Location (47/74)</summary>
 
 - **Частично** — `createObj`, `preStep`, `step`
-- **Перенесено** — `addPlayer`, `buildLoc`, `colorFilter`, `setDoor`, `addSignPost`, `addEnSpawn`, `setNoObj`, `mainFrame`, `setKolEn`, `randomUnit`, `randomCid`, `resetUnits`, `isAct`, `addObj`, `remObj`, `getTile`, `getAbsTile`, `collisionUnit`, `isLine`, `tileKontur`, `insKontur`, `uslKontur`, `uslPontur`, `uslBontur`, `recalcWater`, `testTile`, `drawMap`, `drawMapObj`, `allAct`, `budilo`, `electroCheck`, `robocellActivate`, `earthQuake`, `createHealBonus`, `lightAll`, `lighting`, `lighting2`, `getDist`, `showSign`, `newGrenade`, `remGrenade`, `saveObjs`
+- **Перенесено** — `Location`, `addPlayer`, `buildLoc`, `colorFilter`, `setDoor`, `addSignPost`, `addEnSpawn`, `setNoObj`, `mainFrame`, `setKolEn`, `randomUnit`, `randomCid`, `resetUnits`, `isAct`, `addObj`, `remObj`, `getTile`, `getAbsTile`, `collisionUnit`, `isLine`, `tileKontur`, `insKontur`, `uslKontur`, `uslPontur`, `uslBontur`, `rebuild`, `recalcWater`, `testTile`, `drawMap`, `drawMapObj`, `allAct`, `budilo`, `electroCheck`, `robocellActivate`, `earthQuake`, `createHealBonus`, `lightAll`, `lighting`, `lighting2`, `getDist`, `showSign`, `newGrenade`, `remGrenade`, `saveObjs`
 - **В плане** — `setObjects`
-- **Без отметки** — `Location`, `setRandomUnits`, `putRandomLoot`, `createUnit`, `createPhoenix`, `createTransmitter`, `createSur`, `createHidden`, `createClouds`, `createCheck`, `createExit`, `createDoorProb`, `createXpBonuses`, `reactivate`, `out`, `hitTile`, `dieTile`, `rebuild`, `signal`, `allon`, `alloff`, `enemySpawn`, `waveSpawn`, `gwalls`, `takeXP`, `stepInvis`, `getAll`, `openAllPrize`
+- **Без отметки** — `setRandomUnits`, `putRandomLoot`, `createUnit`, `createPhoenix`, `createTransmitter`, `createSur`, `createHidden`, `createClouds`, `createCheck`, `createExit`, `createDoorProb`, `createXpBonuses`, `reactivate`, `out`, `hitTile`, `dieTile`, `signal`, `allon`, `alloff`, `enemySpawn`, `waveSpawn`, `gwalls`, `takeXP`, `stepInvis`, `getAll`, `openAllPrize`
 
 </details>
 
@@ -2063,10 +2197,10 @@
 
 </details>
 
-<details><summary>fe.loc.Trap (4/8)</summary>
+<details><summary>fe.loc.Trap (5/8)</summary>
 
-- **Перенесено** — `addVisual`, `remVisual`, `bindTile`, `die`
-- **Без отметки** — `Trap`, `getXmlParam`, `step`, `attKorp`
+- **Перенесено** — `getXmlParam`, `addVisual`, `remVisual`, `bindTile`, `die`
+- **Без отметки** — `Trap`, `step`, `attKorp`
 
 </details>
 
@@ -2204,10 +2338,10 @@
 
 </details>
 
-<details><summary>fe.unit.Armor (3/7)</summary>
+<details><summary>fe.unit.Armor (4/7)</summary>
 
-- **Перенесено** — `setArmor`, `repair`, `needComp`
-- **Без отметки** — `Armor`, `getXmlParam`, `damage`, `upgrade`
+- **Перенесено** — `getXmlParam`, `setArmor`, `repair`, `needComp`
+- **Без отметки** — `Armor`, `damage`, `upgrade`
 
 </details>
 
@@ -2246,54 +2380,53 @@
 
 </details>
 
-<details><summary>fe.unit.Spell (4/13)</summary>
+<details><summary>fe.unit.Spell (5/13)</summary>
 
-- **Перенесено** — `step`, `cast_mshit`, `cast_cryst`, `cast_kdash`
-- **Без отметки** — `Spell`, `cast`, `cast_mwall`, `cast_blast`, `cast_slow`, `cast_moon`, `gwall`, `cast_gwall`, `cast_invulner`
-
-</details>
-
-<details><summary>fe.unit.Unit (55/87)</summary>
-
-- **Частично** — `step`, `outLoc`, `run`, `checkWater`
-- **Перенесено** — `initIcos`, `initIco`, `save`, `getName`, `checkTrig`, `setLevel`, `setHero`, `setHeroVulners`, `isNoResBoss`, `err`, `control`, `emergence`, `forces`, `run2`, `sit`, `unsit`, `collisionAll`, `collisionTile`, `checkStairs`, `checkShelf`, `checkDiagon`, `otryv`, `initBlit`, `blit`, `addVisual`, `remVisual`, `animate`, `sndFall`, `sndRunPlay`, `setVisPos`, `visDetails`, `setHpbarPos`, `sound`, `setWeaponPos`, `setPunchWeaponPos`, `remEffect`, `setSkillParam`, `setEffParams`, `dopTest`, `otbros`, `hack`, `exterminate`, `incStat`, `isMeet`, `getTileVisi`, `listen`, `look`, `setCel`, `findGrenades`, `findLevit`, `isrnd`
-- **В плане** — `getXmlParam`
-- **Без отметки** — `Unit`, `create`, `getXmlWeapon`, `putLoc`, `setNull`, `setPos`, `teleport`, `newPart`, `actions`, `makeNoise`, `attKorp`, `crash`, `destroyWall`, `explosion`, `addEffect`, `damage`, `damageWall`, `heal`, `udarBullet`, `udarUnit`, `udarBox`, `alarma`, `budilo`, `die`, `expl`, `dropLoot`, `initBurn`, `runScript`, `findCel`, `command`, `replic`
+- **Перенесено** — `Spell`, `step`, `cast_mshit`, `cast_cryst`, `cast_kdash`
+- **Без отметки** — `cast`, `cast_mwall`, `cast_blast`, `cast_slow`, `cast_moon`, `gwall`, `cast_gwall`, `cast_invulner`
 
 </details>
 
-<details><summary>fe.unit.UnitAIRobot (2/12)</summary>
+<details><summary>fe.unit.Unit (60/87)</summary>
 
-- **Перенесено** — `save`, `jump`
-- **Без отметки** — `UnitAIRobot`, `setHero`, `getWeapon`, `expl`, `damage`, `budilo`, `alarma`, `control`, `actPort`, `attack`
-
-</details>
-
-<details><summary>fe.unit.UnitAlicorn (11/25)</summary>
-
-- **Перенесено** — `setWeaponPos`, `setLevel`, `save`, `jump`, `castNomater`, `superSilaVse`, `findBox`, `upTeleObj`, `dropTeleObj`, `throwTele`, `visDetails`
-- **Без отметки** — `UnitAlicorn`, `getXmlParam`, `putLoc`, `animate`, `budilo`, `telepat`, `damage`, `alarma`, `die`, `setNull`, `control`, `castShit`, `superSila`, `actPort`
+- **Частично** — `step`, `run`, `checkWater`
+- **Перенесено** — `initIcos`, `initIco`, `save`, `getXmlParam`, `getName`, `checkTrig`, `setLevel`, `setHero`, `setHeroVulners`, `isNoResBoss`, `err`, `control`, `setPos`, `outLoc`, `emergence`, `forces`, `run2`, `sit`, `unsit`, `collisionAll`, `collisionTile`, `checkStairs`, `checkShelf`, `checkDiagon`, `otryv`, `initBlit`, `blit`, `addVisual`, `remVisual`, `animate`, `sndFall`, `sndRunPlay`, `setVisPos`, `visDetails`, `setHpbarPos`, `sound`, `setWeaponPos`, `setPunchWeaponPos`, `remEffect`, `setSkillParam`, `setEffParams`, `dopTest`, `otbros`, `alarma`, `hack`, `exterminate`, `initBurn`, `incStat`, `isMeet`, `getTileVisi`, `listen`, `look`, `findCel`, `setCel`, `findGrenades`, `findLevit`, `isrnd`
+- **Без отметки** — `Unit`, `create`, `getXmlWeapon`, `putLoc`, `setNull`, `teleport`, `newPart`, `actions`, `makeNoise`, `attKorp`, `crash`, `destroyWall`, `explosion`, `addEffect`, `damage`, `damageWall`, `heal`, `udarBullet`, `udarUnit`, `udarBox`, `budilo`, `die`, `expl`, `dropLoot`, `runScript`, `command`, `replic`
 
 </details>
 
-<details><summary>fe.unit.UnitAnt (4/11)</summary>
+<details><summary>fe.unit.UnitAIRobot (3/12)</summary>
 
-- **Перенесено** — `setVisPos`, `animate`, `jump`, `checkStairs`
-- **Без отметки** — `UnitAnt`, `setHero`, `getXmlParam`, `alarma`, `expl`, `control`, `attack`
-
-</details>
-
-<details><summary>fe.unit.UnitBat (1/6)</summary>
-
-- **Перенесено** — `animate`
-- **Без отметки** — `UnitBat`, `setHero`, `setNull`, `alarma`, `control`
+- **Перенесено** — `setHero`, `save`, `jump`
+- **Без отметки** — `UnitAIRobot`, `getWeapon`, `expl`, `damage`, `budilo`, `alarma`, `control`, `actPort`, `attack`
 
 </details>
 
-<details><summary>fe.unit.UnitBloat (4/12)</summary>
+<details><summary>fe.unit.UnitAlicorn (13/25)</summary>
 
-- **Перенесено** — `save`, `otbros`, `incStat`, `animate`
-- **Без отметки** — `UnitBloat`, `getXmlParam`, `setHero`, `setNull`, `emit`, `expl`, `dropLoot`, `control`
+- **Перенесено** — `setWeaponPos`, `setLevel`, `save`, `telepat`, `jump`, `castShit`, `castNomater`, `superSilaVse`, `findBox`, `upTeleObj`, `dropTeleObj`, `throwTele`, `visDetails`
+- **Без отметки** — `UnitAlicorn`, `getXmlParam`, `putLoc`, `animate`, `budilo`, `damage`, `alarma`, `die`, `setNull`, `control`, `superSila`, `actPort`
+
+</details>
+
+<details><summary>fe.unit.UnitAnt (5/11)</summary>
+
+- **Перенесено** — `setHero`, `setVisPos`, `animate`, `jump`, `checkStairs`
+- **Без отметки** — `UnitAnt`, `getXmlParam`, `alarma`, `expl`, `control`, `attack`
+
+</details>
+
+<details><summary>fe.unit.UnitBat (2/6)</summary>
+
+- **Перенесено** — `setHero`, `animate`
+- **Без отметки** — `UnitBat`, `setNull`, `alarma`, `control`
+
+</details>
+
+<details><summary>fe.unit.UnitBloat (5/12)</summary>
+
+- **Перенесено** — `setHero`, `save`, `otbros`, `incStat`, `animate`
+- **Без отметки** — `UnitBloat`, `getXmlParam`, `setNull`, `emit`, `expl`, `dropLoot`, `control`
 
 </details>
 
@@ -2374,10 +2507,10 @@
 
 </details>
 
-<details><summary>fe.unit.UnitEncl (2/5)</summary>
+<details><summary>fe.unit.UnitEncl (3/5)</summary>
 
-- **Перенесено** — `setLevel`, `animate`
-- **Без отметки** — `UnitEncl`, `addVisual`, `attack`
+- **Перенесено** — `addVisual`, `setLevel`, `animate`
+- **Без отметки** — `UnitEncl`, `attack`
 
 </details>
 
@@ -2388,10 +2521,10 @@
 
 </details>
 
-<details><summary>fe.unit.UnitFish (2/7)</summary>
+<details><summary>fe.unit.UnitFish (3/7)</summary>
 
-- **Перенесено** — `animate`, `jump`
-- **Без отметки** — `UnitFish`, `setHero`, `setNull`, `alarma`, `control`
+- **Перенесено** — `setHero`, `animate`, `jump`
+- **Без отметки** — `UnitFish`, `setNull`, `alarma`, `control`
 
 </details>
 
@@ -2409,24 +2542,24 @@
 
 </details>
 
-<details><summary>fe.unit.UnitMWall (2/7)</summary>
+<details><summary>fe.unit.UnitMWall (4/7)</summary>
 
-- **Перенесено** — `addVisual`, `visDetails`
-- **Без отметки** — `UnitMWall`, `expl`, `control`, `setNull`, `die`
-
-</details>
-
-<details><summary>fe.unit.UnitMerc (2/8)</summary>
-
-- **Перенесено** — `setVisPos`, `animate`
-- **Без отметки** — `UnitMerc`, `addVisual`, `remVisual`, `setWeaponPos`, `dropLoot`, `attack`
+- **Перенесено** — `addVisual`, `visDetails`, `control`, `setNull`
+- **Без отметки** — `UnitMWall`, `expl`, `die`
 
 </details>
 
-<details><summary>fe.unit.UnitMonstrik (2/8)</summary>
+<details><summary>fe.unit.UnitMerc (5/8)</summary>
 
-- **Перенесено** — `animate`, `jump`
-- **Без отметки** — `UnitMonstrik`, `setHero`, `alarma`, `expl`, `control`, `attack`
+- **Перенесено** — `addVisual`, `remVisual`, `setVisPos`, `setWeaponPos`, `animate`
+- **Без отметки** — `UnitMerc`, `dropLoot`, `attack`
+
+</details>
+
+<details><summary>fe.unit.UnitMonstrik (3/8)</summary>
+
+- **Перенесено** — `setHero`, `animate`, `jump`
+- **Без отметки** — `UnitMonstrik`, `alarma`, `expl`, `control`, `attack`
 
 </details>
 
@@ -2437,10 +2570,10 @@
 
 </details>
 
-<details><summary>fe.unit.UnitNPC (2/10)</summary>
+<details><summary>fe.unit.UnitNPC (3/10)</summary>
 
-- **Перенесено** — `animate`, `hide`
-- **Без отметки** — `UnitNPC`, `addVisual`, `setInter`, `npcFun`, `command`, `analiz`, `findCel`, `control`
+- **Перенесено** — `animate`, `hide`, `findCel`
+- **Без отметки** — `UnitNPC`, `addVisual`, `setInter`, `npcFun`, `command`, `analiz`, `control`
 
 </details>
 
@@ -2451,10 +2584,10 @@
 
 </details>
 
-<details><summary>fe.unit.UnitPet (8/21)</summary>
+<details><summary>fe.unit.UnitPet (10/21)</summary>
 
-- **Перенесено** — `forces`, `setLevel`, `setWeaponPos`, `animate`, `visDetails`, `getFlyPoint`, `visCelUnit`, `goto`
-- **Без отметки** — `UnitPet`, `expl`, `step`, `heal`, `setNull`, `findCel`, `atk`, `call`, `recall`, `die`, `resurrect`, `repair`, `control`
+- **Перенесено** — `forces`, `setLevel`, `setWeaponPos`, `animate`, `visDetails`, `getFlyPoint`, `visCelUnit`, `findCel`, `goto`, `atk`
+- **Без отметки** — `UnitPet`, `expl`, `step`, `heal`, `setNull`, `call`, `recall`, `die`, `resurrect`, `repair`, `control`
 
 </details>
 
@@ -2465,12 +2598,12 @@
 
 </details>
 
-<details><summary>fe.unit.UnitPlayer (35/74)</summary>
+<details><summary>fe.unit.UnitPlayer (39/74)</summary>
 
 - **Частично** — `UnitPlayer`, `outLoc`, `actions`, `control`, `animate`
-- **Перенесено** — `testFunction`, `setSpeeds`, `forces`, `otbrosTele`, `checkPort`, `castSpell`, `spellDisact`, `throwForceRelat`, `dropTeleObj`, `controlOn`, `sit`, `lookInvis`, `lineCel`, `unlurk`, `endAllEffect`, `clearAddictions`, `observation`, `raddamage`, `setWeaponPos`, `getInvAmmo`, `setPunchWeaponPos`, `anim`, `setFilters`, `stopAnim`, `getStayFrame`, `otherVisual`, `refreshVis`, `visDetails`, `sndStep`, `sndFall`
+- **Перенесено** — `testFunction`, `setNull`, `setSpeeds`, `addVisual`, `forces`, `otbrosTele`, `checkPort`, `castSpell`, `spellDisact`, `throwForceRelat`, `dropTeleObj`, `controlOff`, `controlOn`, `sit`, `lookInvis`, `lineCel`, `unlurk`, `endAllEffect`, `clearAddictions`, `observation`, `raddamage`, `setWeaponPos`, `changeWeaponNow`, `getInvAmmo`, `setPunchWeaponPos`, `anim`, `setFilters`, `stopAnim`, `getStayFrame`, `otherVisual`, `refreshVis`, `visDetails`, `sndStep`, `sndFall`
 - **В плане** — `changeArmor`
-- **Без отметки** — `attach`, `setNull`, `inLoc`, `addVisual`, `setLocPos`, `actPort`, `alicornPort`, `manaSpell`, `bindChain`, `actTele`, `throwTele`, `actAction`, `crackAction`, `chit`, `controlOff`, `lurk`, `setAddictions`, `heal`, `udarUnit`, `damage`, `electroDamage`, `udarBox`, `die`, `resurect`, `changeWeapon`, `changePaintWeapon`, `changeWeaponNow`, `changeSpell`, `armorAbil`, `callPet`, `uncallPet`, `alicornOn`, `alicornOff`, `ratOn`, `ratOff`, `chSloy`, `showElectroBlock`, `replic`
+- **Без отметки** — `attach`, `inLoc`, `setLocPos`, `actPort`, `alicornPort`, `manaSpell`, `bindChain`, `actTele`, `throwTele`, `actAction`, `crackAction`, `chit`, `lurk`, `setAddictions`, `heal`, `udarUnit`, `damage`, `electroDamage`, `udarBox`, `die`, `resurect`, `changeWeapon`, `changePaintWeapon`, `changeSpell`, `armorAbil`, `callPet`, `uncallPet`, `alicornOn`, `alicornOff`, `ratOn`, `ratOff`, `chSloy`, `showElectroBlock`, `replic`
 
 </details>
 
@@ -2620,24 +2753,24 @@
 
 </details>
 
-<details><summary>fe.unit.UnitZebra (1/5)</summary>
+<details><summary>fe.unit.UnitZebra (2/5)</summary>
 
-- **Перенесено** — `showThis`
-- **Без отметки** — `UnitZebra`, `animate`, `control`, `damage`
-
-</details>
-
-<details><summary>fe.unit.UnitZombie (10/28)</summary>
-
-- **Перенесено** — `setLevel`, `setWeaponPos`, `save`, `command`, `jump`, `zakop`, `vykop`, `checkJump`, `findSuper`, `superSilaVse`
-- **Без отметки** — `UnitZombie`, `setHero`, `getXmlParam`, `setPos`, `animate`, `alarma`, `die`, `actions`, `setNull`, `initBurn`, `destroyWall`, `resurrect`, `quake`, `control`, `setSuper`, `superSila`, `superSila2`, `dropLoot`
+- **Перенесено** — `animate`, `showThis`
+- **Без отметки** — `UnitZebra`, `control`, `damage`
 
 </details>
 
-<details><summary>fe.unit.VirtualUnit (4/6)</summary>
+<details><summary>fe.unit.UnitZombie (11/28)</summary>
 
-- **Перенесено** — `damage`, `udarBullet`, `udarUnit`, `udarBox`
-- **Без отметки** — `VirtualUnit`, `die`
+- **Перенесено** — `setHero`, `setLevel`, `setWeaponPos`, `save`, `command`, `jump`, `zakop`, `vykop`, `checkJump`, `findSuper`, `superSilaVse`
+- **Без отметки** — `UnitZombie`, `getXmlParam`, `setPos`, `animate`, `alarma`, `die`, `actions`, `setNull`, `initBurn`, `destroyWall`, `resurrect`, `quake`, `control`, `setSuper`, `superSila`, `superSila2`, `dropLoot`
+
+</details>
+
+<details><summary>fe.unit.VirtualUnit (5/6)</summary>
+
+- **Перенесено** — `damage`, `udarBullet`, `udarUnit`, `udarBox`, `die`
+- **Без отметки** — `VirtualUnit`
 
 </details>
 
@@ -2674,10 +2807,10 @@
 
 </details>
 
-<details><summary>fe.weapon.WClub (9/12)</summary>
+<details><summary>fe.weapon.WClub (10/12)</summary>
 
-- **Перенесено** — `addVisual`, `remVisual`, `lineCel`, `shoot`, `resultDamage`, `resultRapid`, `weaponAttack`, `crash`, `animate`
-- **Без отметки** — `WClub`, `setPers`, `actions`
+- **Перенесено** — `addVisual`, `remVisual`, `setPers`, `lineCel`, `shoot`, `resultDamage`, `resultRapid`, `weaponAttack`, `crash`, `animate`
+- **Без отметки** — `WClub`, `actions`
 
 </details>
 
@@ -2688,17 +2821,17 @@
 
 </details>
 
-<details><summary>fe.weapon.WMagic (3/7)</summary>
+<details><summary>fe.weapon.WMagic (4/7)</summary>
 
-- **Перенесено** — `resultDamage`, `resultPrec`, `animate`
-- **Без отметки** — `WMagic`, `attack`, `setPers`, `shoot`
+- **Перенесено** — `setPers`, `resultDamage`, `resultPrec`, `animate`
+- **Без отметки** — `WMagic`, `attack`, `shoot`
 
 </details>
 
-<details><summary>fe.weapon.WPaint (4/6)</summary>
+<details><summary>fe.weapon.WPaint (5/6)</summary>
 
-- **Перенесено** — `lineCel`, `actions`, `attack`, `animate`
-- **Без отметки** — `WPaint`, `setPaint`
+- **Перенесено** — `lineCel`, `actions`, `attack`, `setPaint`, `animate`
+- **Без отметки** — `WPaint`
 
 </details>
 
@@ -2709,17 +2842,17 @@
 
 </details>
 
-<details><summary>fe.weapon.WThrow (7/11)</summary>
+<details><summary>fe.weapon.WThrow (8/11)</summary>
 
-- **Перенесено** — `getVel`, `getRot`, `reloadWeapon`, `getAmmo`, `animate`, `detonator`, `setNull`
-- **Без отметки** — `WThrow`, `attack`, `shoot`, `setTrass`
+- **Перенесено** — `getVel`, `getRot`, `setTrass`, `reloadWeapon`, `getAmmo`, `animate`, `detonator`, `setNull`
+- **Без отметки** — `WThrow`, `attack`, `shoot`
 
 </details>
 
-<details><summary>fe.weapon.Weapon (25/40)</summary>
+<details><summary>fe.weapon.Weapon (28/40)</summary>
 
-- **Перенесено** — `err`, `getVisParam`, `getSndParam`, `getDopParam`, `getPhisParam`, `getCharParam`, `getAmmoParam`, `addVisual`, `addVisual2`, `setNull`, `setPers`, `attackPos`, `getBulXY`, `resultDamage`, `resultPrec`, `resultRapid`, `isLine`, `setBullet`, `setAmmo`, `status`, `avail`, `repair`, `crash`, `detonator`, `animate`
-- **Без отметки** — `Weapon`, `create`, `getXmlParam`, `updVariant`, `step`, `actions`, `attack`, `weaponAttack`, `checkAvail`, `shoot`, `setTrass`, `reloadWeapon`, `unloadWeapon`, `initReload`, `write`
+- **Перенесено** — `err`, `getXmlParam`, `getVisParam`, `getSndParam`, `getDopParam`, `getPhisParam`, `getCharParam`, `getAmmoParam`, `addVisual`, `addVisual2`, `setNull`, `setPers`, `attackPos`, `getBulXY`, `resultDamage`, `resultPrec`, `resultRapid`, `setTrass`, `isLine`, `setBullet`, `reloadWeapon`, `setAmmo`, `status`, `avail`, `repair`, `crash`, `detonator`, `animate`
+- **Без отметки** — `Weapon`, `create`, `updVariant`, `step`, `actions`, `attack`, `weaponAttack`, `checkAvail`, `shoot`, `unloadWeapon`, `initReload`, `write`
 
 </details>
 

@@ -1,0 +1,54 @@
+<keys>
+<key id='keyLeft' def='65'/>
+<key id='keyRight' def='68'/>
+<key id='keyBeUp' def='87'/>
+<key id='keySit' def='83'/>
+<key id='keyJump' def='32'/>
+<key id='keyRun' def='16'/>
+<key id='keyDash'/>
+<key id='keyAttack' def='lmb'/>
+<key id='keyPunch' def='70'/>
+<key id='keyReload' def='82'/>
+<key id='keyGrenad' def='71'/>
+<key id='keyMagic' def='84'/>
+<key id='keyDef' def='67'/>
+<key id='keyPet' def='85'/>
+<key id='keyAction' def='69'/>
+<key id='keyCrack' def='89'/>
+<key id='keyTele' def='81' alt='rmb'/>
+<key id='keyPip' def='9'/>
+<key id='keyArmor' def='78'/>
+<key id='keySats' def='86' alt='mmb'/>
+<key id='keyInvent' def='73'/>
+<key id='keyStatus' def='79'/>
+<key id='keySkills' def='75'/>
+<key id='keyMed' def='76'/>
+<key id='keyMap' def='77'/>
+<key id='keyQuest' def='74'/>
+<key id='keyItem' def='80'/>
+<key id='keyPot' def='72'/>
+<key id='keyMana' def='66'/>
+<key id='keyItemNext' def='221'/>
+<key id='keyItemPrev' def='219'/>
+<key id='keyScrDown' def='scrd'/>
+<key id='keyScrUp' def='scru'/>
+<key id='keyWeapon1' def='49'/>
+<key id='keyWeapon2' def='50'/>
+<key id='keyWeapon3' def='51'/>
+<key id='keyWeapon4' def='52'/>
+<key id='keyWeapon5' def='53'/>
+<key id='keyWeapon6' def='54'/>
+<key id='keyWeapon7' def='55'/>
+<key id='keyWeapon8' def='56'/>
+<key id='keyWeapon9' def='57'/>
+<key id='keyWeapon10' def='48'/>
+<key id='keyWeapon11' def='189'/>
+<key id='keyWeapon12' def='187'/>
+<key id='keySpell1' def='90'/>
+<key id='keySpell2' def='88'/>
+<key id='keySpell3'/>
+<key id='keySpell4'/>
+<key id='keyLook' def='186'/>
+<key id='keyZoom' def='222'/>
+<key id='keyFull' def='13'/>
+</keys>

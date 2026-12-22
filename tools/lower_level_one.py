@@ -7,6 +7,7 @@ import re
 from collections import Counter
 from porting_map import ROOT, SCRIPTS, inventory, graph, tiers
 from level_one import BLOCKS
+from level_four import BLOCKS as LEVEL_FOUR
 from level_three import BLOCKS as LEVEL_THREE
 from level_two import BLOCKS as LEVEL_TWO
 
@@ -27,6 +28,9 @@ class Parser:
         for pattern, literal in [(r'/\[/g', '['), (r'/\]/g', ']'), (r'/\[br\]/g', '[br]')]:
             source = source.replace('.replace(' + pattern + ',', '.replaceAll(' + quote(literal) + ',')
         source = source.replace(r'.replace(/[\b\r\t]/g,"")', '.stripDialogControls()')
+        source = re.sub(r"Vector\.<(String|Boolean)>", r"\1Vector", source)
+        if "_loc3_ = /@/g;" in source:
+            source = source.replace('/@/g', '"@"').replace('.replace(_loc3_,', '.replaceAll(_loc3_,')
         self.tokens = [s for s in LEX.findall(source) if not s.isspace()] + ["EOF"]
         self.pos = 0
         self.types = {}
@@ -221,7 +225,7 @@ class Parser:
 def sources(level=1, include_manual=False):
     classes, lines = inventory()
     levels, _ = tiers(graph(classes, lines))
-    order = BLOCKS if level == 1 else LEVEL_TWO if level == 2 else LEVEL_THREE
+    order = BLOCKS if level == 1 else LEVEL_TWO if level == 2 else LEVEL_THREE if level == 3 else LEVEL_FOUR
     blocks = {name:i for i,(_,group,_) in enumerate(order,1) for name in group.split()}
     adapters = {"Pt": "addVisual remVisual setNull", "Obj": "bindMove locout", "Bonus": "setSize", "Tile": "setZForm", "BlitAnim":"step restart setStab", "Land":"saveObjs", "Location":"setKolEn"}
     for owner, names in classes.items():
@@ -336,6 +340,9 @@ class Rust:
             callee,args=a
             argv='vec!['+','.join(map(x,args))+']'
             if tag=='new':
+                if callee in (('id','StringVector'), ('id','BooleanVector')):
+                    # AIR leaves both vectors' untouched entries null.
+                    return f'c.array(vec![Null; c.num({x(args[0])}) as usize])'
                 name=quote(callee[1]) if callee[0]=='id' and callee[1] not in self.p.types else '&c.class_name('+x(callee)+')'
                 return f'c.create({name},{argv})?'
             if callee[0]=='id':
@@ -445,7 +452,7 @@ class Rust:
                 +'\n'.join(self.lines)+'\n}\n')
 
 def generate(level=1):
-    out = OUT if level == 1 else OUT.with_name("level_two" if level == 2 else "level_three")
+    out = OUT if level == 1 else OUT.with_name("level_two" if level == 2 else "level_three" if level == 3 else "level_four")
     out.mkdir(exist_ok=True)
     from class_fields import FIELD, KEYWORDS, GAME_FIELDS, LAND_FIELDS
     classes, _ = inventory()
@@ -508,5 +515,5 @@ def generate(level=1):
 if __name__=="__main__":
     import argparse
     parser = argparse.ArgumentParser()
-    parser.add_argument("--level", type=int, choices=(1, 2, 3), default=1)
+    parser.add_argument("--level", type=int, choices=(1, 2, 3, 4), default=1)
     generate(parser.parse_args().level)

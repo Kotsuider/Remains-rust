@@ -2,6 +2,7 @@
 param(
     [switch]$Level2,
     [switch]$Level3,
+    [switch]$Level4,
     [string]$Game = $env:REMAINS_GAME,
     [string]$FFDec = "$PSScriptRoot/../extracted/ffdec/ffdec-cli.jar"
 )
@@ -12,10 +13,11 @@ $swf = Join-Path $Game 'pfe.swf'
 $oldOffset = $env:MATRIX_OFFSET
 Push-Location "$PSScriptRoot/.."
 try {
-    if ($Level2 -and $Level3) {throw 'Select a single level'}
-    $feature = if ($Level3) {'level-three-reference'} else {'level-two-reference'}
-    $folder = if ($Level3) {'extracted/matrix3'} elseif ($Level2) {'extracted/matrix2'} else {'extracted/matrix'}
+    if (([int][bool]$Level2 + [int][bool]$Level3 + [int][bool]$Level4) -gt 1) {throw 'Select a single level'}
+    $feature = if ($Level4) {'level-four-reference'} elseif ($Level3) {'level-three-reference'} else {'level-two-reference'}
+    $folder = if ($Level4) {'extracted/matrix4'} elseif ($Level3) {'extracted/matrix3'} elseif ($Level2) {'extracted/matrix2'} else {'extracted/matrix'}
     $options = @()
+    if ($Level4) {$options += '--level4'}
     if ($Level3) {$options += '--level3'}
     if ($Level2) {$options += '--level2'}
     $work = (New-Item -ItemType Directory -Force $folder).FullName
@@ -34,7 +36,7 @@ try {
     if ($LASTEXITCODE) {throw 'MainFE import failed'}
     # Res.getDate formats a fixed epoch timestamp in the AIR machine's local zone.
     $env:MATRIX_OFFSET = [string]([TimeZoneInfo]::Local.GetUtcOffset([DateTimeOffset]::FromUnixTimeMilliseconds(2)).TotalMinutes)
-    if ($Level2 -or $Level3) {
+    if ($Level2 -or $Level3 -or $Level4) {
         # The reference is used only to compare observations. Avoid optimizing
         # thousands of temporary dynamic expressions on each clean build.
         & cargo run --release --locked --config profile.release.package.remains-logic.opt-level=0 -p remains-import --example air_matrix --features remains-logic/$feature -- "$work/cases.txt" $swf "$work/base.swf" > "$work/reference.log"
@@ -55,7 +57,7 @@ try {
         $p.WaitForExit()
     }
     $files = @($swf,"$work/cases.txt","$air/probe.swf",$log,"$work/rust.log")
-    if ($Level2 -or $Level3) {$files += "$work/reference.log"}
+    if ($Level2 -or $Level3 -or $Level4) {$files += "$work/reference.log"}
     Get-FileHash -LiteralPath $files | ConvertTo-Json | Set-Content "$work/hashes.json"
     python tools/air_matrix.py @options compare
     if ($LASTEXITCODE) {throw "Matrix failed. See $work/report.txt"}

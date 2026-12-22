@@ -1,0 +1,68 @@
+MainMenu.infoOpt|me.mm=+MovieClip;me.mm.dialNew=+MovieClip;me.mm.dialNew.modeinfo=+MovieClip;trigger=+MovieClip;trigger.name='opt2||me.mm.dialNew.modeinfo.htmlText
+Res.guiText|me.d=<all><gui id="play"><n>Play</n></gui></all>|'play|ret
+Res.pipText|me.d=<all><pip id="save"><n>Save</n></pip></all>|'save|ret
+Emitter.cast||null,2,2|ret
+GrLoader.funLoaded|me.id=1;me.gr=+Grafon;me.loader=+flash.display.Loader;trigger=+MovieClip;trigger.content=+MovieClip||me.isLoad,me.progressLoad
+Part.step|me.vis=+MovieClip;me.otklad=3||me.otklad,me.vis.visible
+Appear.load|me.vis=+flash.display.MovieClip;me.vis.slRed=+flash.display.MovieClip;me.vis.slGreen=+flash.display.MovieClip;me.vis.slBlue=+flash.display.MovieClip;me.vis.nRed=+flash.display.MovieClip;me.vis.nBlue=+flash.display.MovieClip;me.vis.nGreen=+flash.display.MovieClip;me.col=+fl.motion.Color;me.col.redOffset=0;a=@Appear;a.trFur=+ColorTransform;me.clist=[];me.clist.0='Fur;me.cFur=123;me.vis.colorFur=+MovieClip;me.vis.pers=+MovieClip;data={};data.cFur=321;data.fEye=2;data.fHair=3|data|me.cFur,a.fHair
+Appear.chColor|me.vis=+flash.display.MovieClip;me.vis.slRed=+flash.display.MovieClip;me.vis.slGreen=+flash.display.MovieClip;me.vis.slBlue=+flash.display.MovieClip;me.vis.nRed=+flash.display.MovieClip;me.vis.nBlue=+flash.display.MovieClip;me.vis.nGreen=+flash.display.MovieClip;me.col=+fl.motion.Color;me.col.redOffset=0;a=@Appear;a.trFur=+ColorTransform;me.clist=[];me.clist.0='Fur;me.cFur=123;me.vis.colorFur=+MovieClip;me.vis.pers=+MovieClip;me.tek='Fur;me.vis.slRed.value=1;me.vis.slGreen.value=2;me.vis.slBlue.value=3|null|me.vis.nRed.text,me.vis.nBlue.text
+Ctr.Ctr|$W;w.swfStage=stageObject||me.keyNames.65,me.keyNames.57,me.keyNames.112,me.keyNames.32,me.keyObj.length,me.keys.65.id,me.keyDowns.65,me.keyNames.0
+GUI.setItems|me.vitem=+MovieClip;me.item=+TextField|-1|me.vitem.visible,me.item.visible,me.item.text
+GUI.setTopText|me.vis=+MovieClip;me.vis.toptext=+MovieClip;me.vis.toptext.txt=+MovieClip;r=@Res;r.d=<all><gui id="test"><n>Test</n></gui></all>|'test|me.vis.toptext.visible,me.vis.toptext.txt.htmlText
+GUI.infoText|$W;me.info=+TextField;r=@Res;r.d=<all><info id="msg"><n>Hello @1</n></info></all>|'msg,'test|me.bulbText,me.t_info,me.kolStr
+GUI.infoEffText|me.info=+TextField;r=@Res;r.d=<all><eff id="test"><mess>Buff</mess></eff></all>|'test|me.t_info,me.kolStr
+PipBuck.setPage|me.light=true;me.pages=[];me.vishelp=+MovieClip||me.vishelp.visible
+PipPage.page2Click|$W;w.swfStage=stageObject;w.ctr=+Ctr;me.pip=+PipBuck;me.pip.vis=+MovieClip;me.pip.vis.toptext=+MovieClip;me.pip.vis.butHelp=+MovieClip;me.pip.vis.butMass=+MovieClip;me.pip.vishelp=+MovieClip;me.vis=buttons;me.vis.info={};me.vis.nazv={};me.vis.bottext={};me.vis.emptytext={};me.vis.scBar=scrollBar;me.statHead=+MovieClip;me.statHead.id={};me.statArr=[];me.page2=0;trigger=+MovieClip;trigger.id={};trigger.id.text='2||me.page2
+PipPage.setTopText|me.pip=+PipBuck;me.pip.vis=+MovieClip;me.pip.vis.toptext=+MovieClip||me.pip.vis.toptext.visible
+PipPage.selCatEvent|me.pip=+PipBuck;me.pip.vis=+MovieClip;me.pip.vis.toptext=+MovieClip;me.pip.vis.butHelp=+MovieClip;me.pip.vis.butMass=+MovieClip;me.pip.vishelp=+MovieClip;me.vis=buttons;me.vis.info={};me.vis.nazv={};me.vis.bottext={};me.vis.emptytext={};me.vis.scBar=scrollBar;me.statHead=+MovieClip;me.statHead.id={};me.statArr=[];me.page2=0;me.cat=[];trigger=+MovieClip;trigger.name='cat3||me.cat.0
+PipPageOpt.setStatus|me.pip=+PipBuck;me.pip.vis=+MovieClip;me.pip.vis.toptext=+MovieClip;me.pip.vis.butHelp=+MovieClip;me.pip.vis.butMass=+MovieClip;me.pip.vishelp=+MovieClip;me.vis=buttons;me.vis.info={};me.vis.nazv={};me.vis.bottext={};me.vis.emptytext={};me.vis.scBar=scrollBar;me.statHead=+MovieClip;me.statHead.id={};me.statArr=[];me.page2=0;$W;me.info=+TextField;me.vis.butOk=+MovieClip;me.vis.butDef=+MovieClip;me.vis.pers=+MovieClip;me.statHead.nazv={};me.statHead.numb={};me.pip.light=true;me.page2=1;me.vis.but1=+MovieClip;me.vis.but2=+MovieClip;me.vis.but5=+MovieClip|true|me.page2,me.vis.but5.visible
+PipPageStat.gotoDef|me.page2=4|null|me.page2
+Sats.clearAll|$W;w.sats=me;w.gui=+GUI;w.gui.gg=+UnitPlayer;w.gui.vis=+MovieClip;w.gui.vis.odBar=+MovieClip;w.gui.vis.odBar.bar=+MovieClip;w.gui.vis.odBar.bar2=+MovieClip;me.od=40;me.que=[]||me.odv,w.gui.t_od
+Sats.act|$W;w.sats=me;w.gui=+GUI;w.gui.gg=+UnitPlayer;w.gui.vis=+MovieClip;w.gui.vis.odBar=+MovieClip;w.gui.vis.odBar.bar=+MovieClip;w.gui.vis.odBar.bar2=+MovieClip;me.od=40;me.que=[];q=+SatsCel;q.cons=5;q.kol=2;me.que.0=q;me.weapon=+Weapon;me.weapon.hp=10;me.weapon.owner=+Unit||me.od,q.kol,q.begined
+Stand.createWeaponLists|d=@AllData;d.d=<all/>;me.pages=[];me.pages.2=+MovieClip|2|me.pages.2.numChildren
+Stand.createArtList|me.pages=[];me.pages.2=+MovieClip;me.arts=[];me.ls=[];me.ls.0='stat_aj;me.ls.1='stat_tw;me.ls.2='stat_fl;me.ls.3='stat_rr;me.ls.4='stat_rd;me.ls.5='stat_pp|2|me.arts.length,me.arts.5.x,me.arts.0.id.text
+Stand.createArmorList|$W;d=@AllData;d.d=<all><armor id="stat_aj" tip="3"/></all>;a=@Appear;me.pages=[];me.pages.7=+MovieClip;me.armors=[]|7|a.transp,me.armors.stat_aj.art.y,me.armors.stat_aj.id.visible,me.armors.stat_aj.x
+Area.Area|$W|room,<a x="3" y="5" w="2" h="4"/>|me.bx,me.by,me.rx,me.ry
+Location.Location|l=+Land;l.act=+LandAct;o={};o.ramka=5;o.water=8|l,blankRoom,true,o|me.spaceX,me.spaceY,me.limX,me.ramka,me.waterLevel,me.backform,me.space.0.0.phis,me.space.1.8.water,me.space.47.24.phX2
+Location.rebuild|me.isRebuild=true;me.recalcTiles=[]||me.isRebuild
+Trap.getXmlParam|me.id='trap;d=@AllData;d.d=<all><obj id="trap" sX="21" sY="32" dam="5"/></all>||me.scX,me.scY,me.dam
+Armor.getXmlParam||<a armor="25" marmor="13" qual="2" dexter="4"/>|me.armor,me.marmor,me.armor_qual,me.dexter
+Spell.Spell|d=@AllData;d.d=<all><item id="test" hp="32" mana="12" magic="6" atk="1"/></all>|+Unit,'test|me.id,me.hp,me.mana,me.magic,me.atk
+Unit.getXmlParam|d=@AllData;d.d=<all><unit id="test" fraction="3" xp="14"><phis sX="29" sY="70"/></unit></all>;me.id='test;me.inter=+Interact;me.vulner=[]||me.fraction,me.xp,me.stayX,me.stayY,me.sitY
+Unit.setPos|$P|51,98|me.X1,me.Y1,me.X2,me.Y2
+Unit.outLoc|me.loc=room;me.jumpdy=8;me.maxSpeed=3;me.storona=-1|3|me.dx,me.dy,ret
+Unit.alarma|me.oduplenie=9|25,30|me.oduplenie,me.celX,me.celY
+Unit.initBurn|me.burn=+Desintegr;me.levitPoss=true|2|me.burn,me.levitPoss
+Unit.findCel|me.oduplenie=4||ret
+UnitAlicorn.telepat|me.loc=room;me.loc.units=[];a=+Unit;a.loc=me.loc;a.fraction=1;me.fraction=1;a.sost=1;t=+Unit;t.loc=me.loc;t.X=75;t.Y=90;me.celUnit=t;me.loc.units.0=a||a.celX,a.celY,a.celUnit
+UnitAlicorn.castShit|me.shitMaxHp=35||me.shithp,me.curA,me.t_shit
+UnitEncl.addVisual|$V;me.cTransform=null;me.trigDis=true;me.currentWeapon=+Weapon;me.currentWeapon.recoil=7||me.currentWeapon.recoil,me.trigDis
+UnitMWall.control|$V;me.hp=25||me.hp,me.vis.alpha
+UnitMWall.setNull|me.loc=room||me.disabled,me.sost
+UnitMerc.addVisual|$V;me.cTransform=null;me.trigDis=true||me.trigDis
+UnitMerc.remVisual|$V;me.vis=attached||me.vis.parent
+UnitMerc.setWeaponPos|$P;me.magicY=90||me.weaponX,me.weaponY,me.magicY
+UnitNPC.findCel|me.loc=room;me.loc.units=[]||ret
+UnitPet.findCel|me.loc=room;me.loc.units=[];me.gg=+UnitPlayer;me.celUnit=+Unit||me.celUnit
+UnitPet.atk|me.loc=room;me.tempUnmat=true;t=+Unit;t.X=1;t.Y=1|t|me.tempUnmat,me.aiState
+UnitPlayer.setNull|$P;$V;me.f_die=true||me.X1,me.Y1,me.f_die,me.f_dash
+UnitPlayer.addVisual|$V;me.player=true;me.cTransform=null;me.trigDis=true||me.trigDis
+UnitPlayer.controlOff|$W;w.swfStage=stageObject;w.pip=+PipBuck;me.ctr=+Ctr;me.ggControl=true||me.ggControl,me.invulner,me.isRun
+UnitPlayer.changeWeaponNow|$W;w.gui=+GUI;w.gui.gg=me;w.gui.ammo=+TextField;w.gui.weapon=+TextField;w.gui.holder=+TextField;me.childObjs=[];me.vision=2|1|me.vision,me.currentWeapon
+VirtualUnit.die|me.loc=room||me.disabled,me.sost
+WClub.setPers|$W;w.game=+Game;D=@AllData;D.d=<all/>;p=+Pers;p.weaponSkills=[];p.weaponSkills.0=2;me.skill=0;me.opt=[];p.meleeSpdMult=2;p.meleeDamMult=3|+UnitPlayer,p|me.rapidMult,me.weaponSkill
+WMagic.setPers|$W;w.game=+Game;D=@AllData;D.d=<all/>;p=+Pers;p.weaponSkills=[];p.weaponSkills.0=2;me.skill=0;me.opt=[];me.mana=10;me.magic=12;p.allDManaMult=2;p.warlockDManaMult=0.5|+UnitPlayer,p|me.dmana,me.dmagic
+WPaint.setPaint|$W;w.grafon=+Grafon;w.grafon.brTrans=+ColorTransform|'test,2,'test|me.paintId,me.paintNazv
+WThrow.setTrass|$W;w.celX=110;w.celY=50;me.X=10;me.Y=50;me.trasser=+Trasser;me.trasser.liv=0;me.owner=+Unit;me.speed=10;me.speedMult=1;w.pers=+Pers;w.pers.weaponSkills=[];w.pers.weaponSkills.0=1;me.skill=0;me.detTime=0|graphics|me.skillConf,me.trasser.begx,me.trasser.is_skok
+Weapon.getXmlParam|me.id='test;d=@AllData;d.d=<all><weapon id="test" tip="0" lvl="5" skill="2" cat="1"><char dam="8"/></weapon></all>||me.tip,me.lvl,me.skill,me.cat
+Weapon.setTrass|$W;w.celX=110;w.celY=50;me.X=10;me.Y=50;me.trasser=+Trasser;me.trasser.liv=0;me.owner=+Unit;me.speed=10;me.speedMult=1|graphics|me.trasser.begx,me.trasser.begy,me.trasser.begdx,me.trasser.begdy
+Weapon.reloadWeapon|$W;w.invent=+Invent;w.invent.items=[];ammo=+Item;ammo.kol=7;ammo.mass=2;w.invent.items.bullet=ammo;w.invent.mass=[];w.invent.mass.2=30;me.owner=+UnitPlayer;me.owner.player=true;me.ammo='bullet;me.ammoTarg='bullet;me.hold=2;me.holder=12;me.jammed=true||me.jammed,me.hold,ammo.kol,w.invent.mass.2
+Appear.changeHandler|me.vis=+flash.display.MovieClip;me.vis.slRed=+flash.display.MovieClip;me.vis.slGreen=+flash.display.MovieClip;me.vis.slBlue=+flash.display.MovieClip;me.vis.nRed=+flash.display.MovieClip;me.vis.nBlue=+flash.display.MovieClip;me.vis.nGreen=+flash.display.MovieClip;me.col=+fl.motion.Color;me.col.redOffset=0;a=@Appear;a.trFur=+ColorTransform;me.clist=[];me.clist.0='Fur;me.cFur=123;me.vis.colorFur=+MovieClip;me.vis.pers=+MovieClip;trigger=+fl.controls.ColorPicker;trigger.name='colorFur;trigger.selectedColor=0||me.tek,me.cFur
+Appear.openHandler|me.vis=+flash.display.MovieClip;me.vis.slRed=+flash.display.MovieClip;me.vis.slGreen=+flash.display.MovieClip;me.vis.slBlue=+flash.display.MovieClip;me.vis.nRed=+flash.display.MovieClip;me.vis.nBlue=+flash.display.MovieClip;me.vis.nGreen=+flash.display.MovieClip;me.col=+fl.motion.Color;me.col.redOffset=0;a=@Appear;a.trFur=+ColorTransform;me.clist=[];me.clist.0='Fur;me.cFur=123;me.vis.colorFur=+MovieClip;me.vis.pers=+MovieClip;trigger=+fl.controls.ColorPicker;trigger.name='colorFur;trigger.selectedColor=0||me.tek,me.cFur
+UnitAIRobot.setHero|$V;me.maxSpeed=4;me.maxhp=40;me.mHero=true;me.uniqName=true;me.vulner=[]||me.hero,me.maxhp,me.kol_port
+UnitAnt.setHero|$V;me.maxSpeed=4;me.maxhp=40;me.mHero=true;me.uniqName=true;me.vulner=[]||me.hero,me.maxhp,me.skin
+UnitBat.setHero|$V;me.maxSpeed=4;me.maxhp=40;me.mHero=true;me.uniqName=true;me.vulner=[]||me.hero,me.maxhp,me.runSpeed
+UnitBloat.setHero|$V;me.maxSpeed=4;me.maxhp=40;me.mHero=true;me.uniqName=true;me.vulner=[]||me.hero,me.maxhp,me.shootCh
+UnitFish.setHero|$V;me.maxSpeed=4;me.maxhp=40;me.mHero=true;me.uniqName=true;me.vulner=[]||me.hero,me.maxhp,me.runSpeed
+UnitMonstrik.setHero|$V;me.maxSpeed=4;me.maxhp=40;me.mHero=true;me.uniqName=true;me.vulner=[]||me.hero,me.maxhp,me.hp
+UnitZombie.setHero|$V;me.maxSpeed=4;me.maxhp=40;me.mHero=true;me.uniqName=true;me.vulner=[]||me.hero,me.maxhp,me.tZlo

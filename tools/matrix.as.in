@@ -41,6 +41,17 @@ package {
             cls=getDefinitionByName("fl.controls.ScrollBar") as Class;
             return new cls();
         }
+        if(s=="stageObject")return stage;
+        if(s=="room"){
+            cls=getDefinitionByName("fe.loc.Land") as Class;
+            var land:Object=new cls();
+            cls=getDefinitionByName("fe.loc.LandAct") as Class;
+            land.act=new cls();
+            cls=getDefinitionByName("fe.loc.Location") as Class;
+            var roomData:XML=new XML("<room/>");
+            for(var row:int=0;row<25;row++)roomData.appendChild(new XML("<a>_</a>"));
+            return new cls(land,roomData,false);
+        }
         if(s=="graphics")return new Sprite().graphics;
         if(s=="scroll"){
             cls=getDefinitionByName("fl.events.ScrollEvent") as Class;
@@ -180,6 +191,11 @@ package {
             vars.trigger.addEventListener("scroll",vars.me[method]);
             vars.trigger.dispatchEvent(readValue(vars,"scroll"));
         }
+        else if(method=="changeHandler" && vars.trigger){
+            var evt:Class=getDefinitionByName("fl.events.ColorPickerEvent") as Class;
+            vars.trigger.addEventListener("change",vars.me[method]);
+            vars.trigger.dispatchEvent(new evt("change",123));
+        }
         else if(vars.trigger){
             vars.trigger.addEventListener("click",vars.me[method]);
             vars.trigger.dispatchEvent(new MouseEvent("click"));
@@ -212,7 +228,7 @@ package {
             if(!lines[i])continue;
             var parts:Array=lines[i].split("|");
             try{trace("A",parts[0],runCase(parts));}
-            catch(err:Error){trace("A",parts[0],"!"+err);}
+            catch(err:Error){trace("A",parts[0],"!"+err);trace(err.getStackTrace());}
         }
         if(awaiting==0)trace("DONE");
     }

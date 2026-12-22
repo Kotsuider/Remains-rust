@@ -8,7 +8,7 @@
 
 ## Port progress
 
-**852 of 1,769 methods ported (48.2%)** · [Detailed metrics](Docs/metrics.md) · [AS3 → Rust map](Docs/porting-map.md)
+**921 of 1,769 methods ported (52.1%)** · [Detailed metrics](Docs/metrics.md) · [AS3 → Rust map](Docs/porting-map.md)
 
 The levels below group ActionScript methods by their dependencies. The percentage counts ported methods. A method can pass its AIR comparison before the client starts using it.
 
@@ -18,7 +18,8 @@ The levels below group ActionScript methods by their dependencies. The percentag
 | [1 · Base methods](Docs/level-1.md) | 525 / 525 | ✅ Complete | [461 method scenarios](Docs/level-1-air.md) and 3,126 in-game observations |
 | [2 · Gameplay systems](Docs/level-2.md) | 191 / 191 | ✅ Complete | [191 method scenarios](Docs/level-2-air.md) |
 | [3 · Interactions and character logic](Docs/level-3.md) | 104 / 104 | ✅ Complete | [104 method scenarios](Docs/level-3-air.md) |
-| [4 · Next dependencies](Docs/porting-levels.md#level-4) | 0 / 69 | Next | One partial implementation |
+| [4 · Controls, locations and weapons](Docs/level-4.md) | 69 / 69 | ✅ Complete | [69 method scenarios](Docs/level-4-air.md) |
+| [5 · Interface and gameplay systems](Docs/porting-levels.md#level-5) | 0 / 107 | Next | One partial implementation |
 
 <details>
 <summary><strong>What works today</strong> · Client, importer and development tools</summary>
@@ -83,11 +84,13 @@ Each [dependency level](Docs/porting-levels.md) follows the same sequence. Trans
 
 | Stage | Goal |
 | :--- | :--- |
-| **Next · Level 4** | Group 69 methods by subsystem and port them in dependency order. Track client integration alongside the method count. |
+| **Next · Level 5** | Group 107 methods by subsystem and port them in dependency order. Track client integration alongside the method count. |
 | **First playable section** | Connect doors and tutorial triggers, containers, loot, one enemy, combat damage, destructible terrain and save/load. |
 | **Presentation and controls** | Add material masks, equipment layers, weapon positioning, combat animations, sound, HUD, menus and settings. |
 | **RPG systems** | Expand weapons, magic, telekinesis, S.A.T.S., enemy AI, trading and character progression. |
-| **Campaign and release** | Add generation, quests, challenges, bosses, endings and DLC profiles. Test clean installs, scaling, memory use and long sessions. |
+| **Campaign** | Add generation, quests, challenges, bosses, endings and DLC profiles. |
+| **[Typed Rust architecture](Docs/port.md#нативизация-архитектуры)** | Once gameplay logic is ported, replace dynamic AS3 objects and dispatch with typed Rust. Repeat AIR comparisons and measure tick time and memory use. |
+| **Release** | Test clean installs, scaling, memory use and long sessions. |
 
 ### Planned enhancements
 

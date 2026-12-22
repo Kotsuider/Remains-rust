@@ -240,3 +240,116 @@ fn numeric_sort_orders_skill_rows_by_value() -> Result<()> {
     assert_eq!(c.get(list, "1")?, last);
     Ok(())
 }
+
+#[test]
+fn reload_caps_magazine_and_preserves_remaining_mass() -> Result<()> {
+    let c = Runtime::default();
+    let stack = c.object(&[("kol", N(12.)), ("mass", N(0.25))]);
+    let mass = c.array(vec![N(0.), N(0.), N(3.)]);
+    let inventory = c.object(&[
+        ("items", c.object(&[("round", stack.clone())])),
+        ("mass", mass.clone()),
+    ]);
+    c.set(c.class("World"), "w", c.object(&[("invent", inventory)]))?;
+    let gun = c.instance("Weapon");
+    c.set(gun.clone(), "owner", c.object(&[("player", B(true))]))?;
+    for field in ["ammo", "ammoTarg"] {
+        c.set(gun.clone(), field, s("round"))?;
+    }
+    c.set(gun.clone(), "holder", N(10.))?;
+    c.set(gun.clone(), "hold", N(7.))?;
+    for _ in 0..2 {
+        c.call(gun.clone(), "reloadWeapon", vec![])?;
+    }
+    assert_eq!(c.get(gun, "hold")?, N(10.));
+    assert_eq!(c.get(stack, "kol")?, N(9.));
+    assert_eq!(c.get(mass, "2")?, N(2.25));
+    Ok(())
+}
+
+#[test]
+fn charging_weapon_clears_jam_without_loading_rounds() -> Result<()> {
+    let c = Runtime::default();
+    let gun = c.instance("Weapon");
+    c.set(gun.clone(), "ammo", s("recharg"))?;
+    c.set(gun.clone(), "jammed", B(true))?;
+    c.set(gun.clone(), "hold", N(2.))?;
+    c.call(gun.clone(), "reloadWeapon", vec![])?;
+    assert_eq!(c.get(gun.clone(), "jammed")?, B(false));
+    assert_eq!(c.get(gun, "hold")?, N(2.));
+    Ok(())
+}
+
+#[test]
+fn unit_xml_reads_body_overrides_and_motion() -> Result<()> {
+    let c = Runtime::default();
+    let data=c.xml("<all><unit id='test'><phis sX='36' sY='70' sitX='32' sitY='26' massa='100' massafix='150'/><move speed='4' run='7' jump='9'/></unit></all>")?;
+    c.set(c.class("AllData"), "d", data)?;
+    let unit = c.instance("Unit");
+    c.set(unit.clone(), "inter", c.instance("Interact"))?;
+    c.set(unit.clone(), "id", s("test"))?;
+    c.set(unit.clone(), "vulner", c.array(vec![]))?;
+    c.call(unit.clone(), "getXmlParam", vec![])?;
+    for (field, expected) in [
+        ("scX", 36.),
+        ("scY", 70.),
+        ("sitX", 32.),
+        ("sitY", 26.),
+        ("massaMove", 2.),
+        ("massaFix", 3.),
+        ("maxSpeed", 4.),
+        ("runSpeed", 7.),
+        ("jumpdy", 9.),
+    ] {
+        assert_eq!(c.get(unit.clone(), field)?, N(expected), "{field}");
+    }
+    Ok(())
+}
+
+#[test]
+fn order_and_empty_state_survive_queue_removal() -> Result<()> {
+    let c = Runtime::default();
+    let queue = c.array(vec![N(3.), N(7.)]);
+    for expected in [N(3.), N(7.), U] {
+        assert_eq!(c.call(queue.clone(), "shift", vec![])?, expected);
+    }
+    assert_eq!(c.get(queue, "length")?, N(0.));
+    Ok(())
+}
+
+#[test]
+fn control_bindings_register_distinct_input_events() -> Result<()> {
+    let c = Runtime::default();
+    let stage = c.instance("Stage");
+    c.set(
+        c.class("World"),
+        "w",
+        c.object(&[("swfStage", stage.clone())]),
+    )?;
+    let controls = c.create("Ctr", vec![])?;
+    for event in [
+        "keyDown",
+        "keyUp",
+        "mouseWheel",
+        "middleMouseDown",
+        "rightMouseUp",
+    ] {
+        assert_eq!(
+            c.call(stage.clone(), "hasEventListener", vec![s(event)])?,
+            B(true),
+            "{event}"
+        );
+    }
+    let down = c.get(controls.clone(), "keyDowns")?;
+    assert_eq!(c.get(down, "65")?, Null);
+    let labels = c.get(controls, "keyNames")?;
+    for (code, label) in [
+        ("90", "Z"),
+        ("105", "Numpad 9"),
+        ("123", "F12"),
+        ("219", "{"),
+    ] {
+        assert_eq!(c.get(labels.clone(), code)?, s(label));
+    }
+    Ok(())
+}

@@ -4,9 +4,9 @@ import sys
 
 from lower_level_one import sources, SCRIPTS, ROOT, inventory
 
-LEVEL = 3 if '--level3' in sys.argv else 2 if '--level2' in sys.argv else 1
+LEVEL = 4 if "--level4" in sys.argv else 3 if '--level3' in sys.argv else 2 if '--level2' in sys.argv else 1
 MULTI = LEVEL > 1
-COUNT = {1:461, 2:191, 3:104}[LEVEL]
+COUNT = {1:461, 2:191, 3:104, 4:69}[LEVEL]
 suffix = str(LEVEL) if MULTI else ''
 DIR = ROOT/f'extracted/matrix{suffix}'
 CASES = ROOT/f'tools/air_cases{suffix}.txt'
@@ -122,6 +122,9 @@ def build():
             head = "me=@" + paths[owner]
         if LEVEL == 3 and not p.static and p.name != owner and owner in ("Pers","Grafon"):
             head = WORLD+";w.game=+Game;D=@AllData;D.d=<all/>;graphFixture=true;g=@Grafon;g.texUrl=[];"+head
+        if LEVEL == 4:
+            head = head.replace("+fe.loc.Location", "room")
+            params = params.replace("blankRoom", "<room>" + "<a>_</a>" * 25 + "</room>")
         row='|'.join([key,head+(';' if init else '')+init,params,observe])
         row=re.sub(r"(?<=[=,|])([+@])(\w+)(?=[;,|])",lambda m:m[1]+paths[m[2]],row)
         records.append(row)
@@ -138,13 +141,14 @@ def validate_inventory(keys):
         table = (src / folder / "mod.rs").read_text(encoding="utf8")
         return {f"{c}.{m}" for c, m in re.findall(r'\("(\w+)", "(\w+)"\)\s*=>', table)}
 
-    if LEVEL == 3:
-        if len(keys) != COUNT or keys != dispatch("level_three") or keys != {
+    if LEVEL in (3, 4):
+        suffix = "four" if LEVEL == 4 else "three"
+        if len(keys) != COUNT or keys != dispatch("level_" + suffix) or keys != {
             owner + "." + p.name for _, _, owner, p in sources(LEVEL, True)
         }:
-            raise ValueError("Invalid level 3 inventory")
-        if "compare" in sys.argv and "--reference" in sys.argv and keys != dispatch("native/stage_three"):
-            raise ValueError("Level 3 native dispatch mismatch")
+            raise ValueError(f"Invalid level {LEVEL} inventory")
+        if "compare" in sys.argv and "--reference" in sys.argv and keys != dispatch("native/stage_" + suffix):
+            raise ValueError(f"Level {LEVEL} native dispatch mismatch")
         return
     if MULTI:
         if len(keys) != COUNT or keys != {owner+'.'+p.name for _,_,owner,p in sources(LEVEL, True)}:

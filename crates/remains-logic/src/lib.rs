@@ -9,6 +9,8 @@ use std::{
 };
 mod generated;
 mod host;
+#[cfg(feature = "level-four-reference")]
+mod level_four;
 #[cfg(feature = "level-three-reference")]
 mod level_three;
 #[cfg(feature = "level-two-reference")]
@@ -167,6 +169,25 @@ impl Runtime {
         let id = self.alloc(name, true);
         self.globals.borrow_mut().insert(name.into(), Id(id));
         generated::seed(self, id, name, true);
+        if name == "Res" {
+            let tags = self.array(["n", "info", "mess", "help"].into_iter().map(s).collect());
+            for (key, tag) in [
+                ("u", "unit"),
+                ("w", "weapon"),
+                ("a", "armor"),
+                ("o", "obj"),
+                ("i", "item"),
+                ("e", "eff"),
+                ("f", "info"),
+                ("p", "pip"),
+                ("k", "key"),
+                ("g", "gui"),
+                ("m", "map"),
+            ] {
+                self.set(tags.clone(), key, s(tag)).unwrap();
+            }
+            self.set(Id(id), "clob", tags).unwrap();
+        }
         Id(id)
     }
     pub fn class_name(&self, obj: V) -> String {
@@ -184,6 +205,12 @@ impl Runtime {
     pub fn instance(&self, name: &str) -> V {
         let id = self.alloc(name, false);
         self.seed_instance(id, name);
+        if name == "Ctr" {
+            let keys = self
+                .xml(include_str!("keys.xml"))
+                .expect("embedded control bindings");
+            self.set(Id(id), "keyXML", keys).unwrap();
+        }
         Id(id)
     }
     fn seed_instance(&self, id: usize, name: &str) {
@@ -403,6 +430,8 @@ fn lookup(class: &str, name: &str) -> Option<(Method, bool)> {
         let found = found.or_else(|| level_two::lookup(owner, name));
         #[cfg(feature = "level-three-reference")]
         let found = found.or_else(|| level_three::lookup(owner, name));
+        #[cfg(feature = "level-four-reference")]
+        let found = found.or_else(|| level_four::lookup(owner, name));
         if let Some(found) = found.or_else(|| generated::lookup(owner, name)) {
             return Some(found);
         }

@@ -34,6 +34,7 @@ fn patch(data: &[u8], cases: &[u8]) -> Vec<u8> {
             || std::str::from_utf8(cases).unwrap().lines().any(|line| {
                 let owner = std::str::from_utf8(string(pool, name)).unwrap();
                 line.starts_with(&format!("{owner}.{owner}|"))
+                    || (owner == "Tile" && line.starts_with("Location.Location|"))
                     || (owner == "Bonus" && line.starts_with("Location.createHealBonus|"))
             })
         {
@@ -72,6 +73,8 @@ fn patch(data: &[u8], cases: &[u8]) -> Vec<u8> {
             && matches!(
                 pool.strings[name.0 as usize - 1].as_slice(),
                 b"weaponAttack"
+                    | b"changeWeaponNow"
+                    | b"rebuild"
                     | b"recalcWater"
                     | b"scr_t"
                     | b"shoot"
@@ -190,6 +193,8 @@ fn bodies(src: &[u8], cases: &str) -> HashMap<String, Vec<u8>> {
 
 fn read(c: &Runtime, vars: &HashMap<&str, V>, token: &str) -> R<V> {
     Ok(match token {
+        "stageObject" => c.instance("Stage"),
+        "room" => c.instance("Location"),
         "inputFile" => {
             let file = c.instance("FileReference");
             c.set(file.clone(), "name", "sample.txt".into())?;
@@ -227,6 +232,7 @@ fn read(c: &Runtime, vars: &HashMap<&str, V>, token: &str) -> R<V> {
                     ("scaleX", 1),
                     ("scaleY", 1),
                     ("rotation", 0),
+                    ("numChildren", 0),
                 ] {
                     c.set(clip.clone(), field, val.into())?;
                 }
@@ -271,6 +277,9 @@ fn read(c: &Runtime, vars: &HashMap<&str, V>, token: &str) -> R<V> {
         s if s.starts_with('+') => {
             let name = s[1..].rsplit('.').next().unwrap();
             let obj = c.instance(name);
+            if name == "Loader" {
+                c.set(obj.clone(), "contentLoaderInfo", c.instance("LoaderInfo"))?;
+            }
             if name == "visualPlayer" {
                 c.set(obj.clone(), "osn", c.instance("MovieClip"))?;
             }
@@ -282,6 +291,7 @@ fn read(c: &Runtime, vars: &HashMap<&str, V>, token: &str) -> R<V> {
                     ("x", 0),
                     ("y", 0),
                     ("rotation", 0),
+                    ("numChildren", 0),
                     ("alpha", 1),
                     ("scaleX", 1),
                     ("scaleY", 1),
@@ -318,6 +328,18 @@ fn run(line: &str, game: &[u8]) -> R<String> {
         "getObj" if c.class_name(obj.clone()) == "FixtureLoader" => {
             Ok(c.object(&[("id", args[0].clone())]))
         }
+        "new" if c.class_name(obj.clone()) == "hpBar" => {
+            let bar = c.instance("hpBar");
+            c.set(bar.clone(), "goldstar", c.instance("MovieClip"))?;
+            Ok(bar)
+        }
+        "new" if c.class_name(obj.clone()) == "itemArt" => {
+            let item = c.instance("itemArt");
+            for child in ["art", "id", "nazv"] {
+                c.set(item.clone(), child, c.instance("MovieClip"))?;
+            }
+            Ok(item)
+        }
         "getBounds" => Ok(c.object(&[("left", 0.into()), ("top", 0.into())])),
         "new"
             if matches!(
@@ -326,6 +348,7 @@ fn run(line: &str, game: &[u8]) -> R<String> {
                     | "signPost"
                     | "TextLoader"
                     | "visBlack"
+                    | "visBodyStay"
                     | "Bitmap"
                     | "MovieClip"
                     | "MouseCursorData"

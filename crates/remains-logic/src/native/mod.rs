@@ -22,6 +22,8 @@ mod player;
 mod projectiles;
 mod resources;
 mod robots;
+#[cfg(not(feature = "level-four-reference"))]
+mod stage_four;
 #[cfg(not(feature = "level-three-reference"))]
 mod stage_three;
 #[cfg(not(feature = "level-two-reference"))]
@@ -39,6 +41,10 @@ pub use location::collision_unit_grid;
 pub(crate) fn lookup(name: &str, method: &str) -> Option<(Method, bool)> {
     #[cfg(not(feature = "level-three-reference"))]
     if let Some(method) = stage_three::lookup(name, method) {
+        return Some(method);
+    }
+    #[cfg(not(feature = "level-four-reference"))]
+    if let Some(method) = stage_four::lookup(name, method) {
         return Some(method);
     }
     match (name, method) {

@@ -16,9 +16,53 @@ pub(super) fn constant(class: &str, key: &str) -> Option<V> {
             "HOME" => 36,
             "INSERT" => 45,
             "TAB" => 9,
+            "NUMBER_0" => 48,
+            "NUMBER_9" => 57,
+            "NUMPAD_0" => 96,
+            "NUMPAD_9" => 105,
+            "F1" => 112,
+            "F12" => 123,
+            "UP" => 38,
+            "DOWN" => 40,
+            "LEFT" => 37,
+            "RIGHT" => 39,
+            "SPACE" => 32,
+            "ENTER" => 13,
+            "PAGE_DOWN" => 34,
+            "PAGE_UP" => 33,
+            "BACKSPACE" => 8,
+            "SHIFT" => 16,
+            "ALTERNATE" => 18,
+            "COMMA" => 188,
+            "MINUS" => 189,
+            "EQUAL" => 187,
+            "SLASH" => 191,
+            "QUOTE" => 222,
+            "SEMICOLON" => 186,
+            "PERIOD" => 190,
+            "BACKQUOTE" => 192,
+            "BACKSLASH" => 220,
+            "LEFTBRACKET" => 219,
+            "RIGHTBRACKET" => 221,
+            "NUMPAD_ADD" => 107,
+            "NUMPAD_DECIMAL" => 110,
+            "NUMPAD_DIVIDE" => 111,
+            "NUMPAD_MULTIPLY" => 106,
+            "NUMPAD_SUBTRACT" => 109,
+            "NUMPAD_ENTER" => 108,
             _ if k.len() == 1 => k.as_bytes()[0] as i32,
             _ => return None,
         } as f64),
+        ("MouseEvent", "MIDDLE_MOUSE_DOWN") => s("middleMouseDown"),
+        ("MouseEvent", "MIDDLE_MOUSE_UP") => s("middleMouseUp"),
+        ("MouseEvent", "RIGHT_MOUSE_DOWN") => s("rightMouseDown"),
+        ("MouseEvent", "RIGHT_MOUSE_UP") => s("rightMouseUp"),
+        ("MouseEvent", "MOUSE_DOWN") => s("mouseDown"),
+        ("MouseEvent", "MOUSE_UP") => s("mouseUp"),
+        ("MouseEvent", "MOUSE_MOVE") => s("mouseMove"),
+        ("MouseEvent", "MOUSE_WHEEL") => s("mouseWheel"),
+        ("KeyboardEvent", "KEY_DOWN") => s("keyDown"),
+        ("KeyboardEvent", "KEY_UP") => s("keyUp"),
         ("Event" | "MouseEvent" | "IOErrorEvent" | "ColorPickerEvent" | "SliderEvent", k) => {
             s(match k {
                 "CHANGE" => "change",
@@ -94,6 +138,22 @@ impl Runtime {
                     Ok(self.array(args))
                 }
             }
+            "Tile" => {
+                let tile = self.instance("Tile");
+                let coord = |i| self.num(args.get(i).cloned().unwrap_or(N(0.))) as i32;
+                let data = remains_data::classes::Tile::new(coord(0), coord(1));
+                for (field, value) in [
+                    ("X", f64::from(data.X)),
+                    ("Y", f64::from(data.Y)),
+                    ("phX1", data.phX1),
+                    ("phX2", data.phX2),
+                    ("phY1", data.phY1),
+                    ("phY2", data.phY2),
+                ] {
+                    self.set(tile.clone(), field, N(value))?;
+                }
+                Ok(tile)
+            }
             "Object" => Ok(self.object(&[])),
             "XML" => self.xml(&self.text(args.first().cloned().unwrap_or(U))),
             _ if lookup(name, name).is_some() => {
@@ -143,6 +203,13 @@ impl Runtime {
         let at = |i: usize| args.get(i).cloned().unwrap_or(U);
         let n = |i| self.num(at(i));
         let class = self.class_name(obj.clone());
+        if class == "String" && name == "fromCharCode" {
+            let units: Vec<_> = args
+                .iter()
+                .map(|v| self.num(v.clone()) as i32 as u16)
+                .collect();
+            return Ok(String::from_utf16_lossy(&units).into());
+        }
         if class == "Math" {
             return Ok(N(match name {
                 "random" => self.random(),
@@ -293,6 +360,10 @@ impl Runtime {
                     return Ok(self.array(nodes));
                 }
                 "name" if class == "XML" => return self.get(obj, "#name"),
+                "shift" if class == "Array" => {
+                    let removed = self.call(obj, "splice", vec![N(0.), N(1.)])?;
+                    return self.get(removed, "0");
+                }
                 "splice" if class == "Array" => {
                     let len = self.rows.borrow()[i].length;
                     let index = n(0) as isize;
