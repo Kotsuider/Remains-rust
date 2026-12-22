@@ -3,6 +3,9 @@ name = "remains-logic"
 version.workspace = true
 edition.workspace = true
 
+[features]
+level-two-reference = []
+
 [dependencies]
 remains-data = { path = "../remains-data" }
 quick-xml = "0.38"

@@ -1,6 +1,78 @@
 use super::*;
 
 #[test]
+fn combat_music_respects_priority_and_paused_combat() -> Result<()> {
+    let c = Runtime::default();
+    let sound = c.class("Snd");
+    let world = c.instance("World");
+    let pip = c.instance("PipBuck");
+    c.set(c.class("World"), "w", world.clone())?;
+    c.set(world.clone(), "pip", pip.clone())?;
+    c.set(world, "sats", c.instance("Sats"))?;
+    c.set(pip.clone(), "active", B(true))?;
+    c.set(sound.clone(), "currentMusicPrior", N(5.))?;
+    c.call(
+        sound.clone(),
+        "combatMusic",
+        vec![s("combat"), N(2.), N(3.)],
+    )?;
+    c.call(sound.clone(), "step", vec![])?;
+    assert_eq!(c.get(sound.clone(), "currentMusicPrior")?, N(5.));
+    assert_eq!(c.get(sound.clone(), "t_combat")?, N(3.));
+    c.set(pip, "active", B(false))?;
+    c.call(sound.clone(), "step", vec![])?;
+    assert_eq!(c.get(sound, "t_combat")?, N(2.));
+    Ok(())
+}
+
+#[test]
+fn sats_near_range_penalty_precedes_caps() -> Result<()> {
+    let c = Runtime::default();
+    let skills = c.object(&[("rifle", N(1.))]);
+    let pers = c.object(&[("weaponSkills", skills)]);
+    let player = c.object(&[("pers", pers), ("mazil", N(0.))]);
+    let gun = c.object(&[
+        ("skill", s("rifle")),
+        ("X", N(0.)),
+        ("Y", N(0.)),
+        ("antiprec", N(10.)),
+        ("deviation", N(0.)),
+        ("precision", N(0.)),
+    ]);
+    let mode = c.instance("Sats");
+    c.set(mode.clone(), "weapon", gun)?;
+    c.set(mode.clone(), "gg", player)?;
+    c.set(mode.clone(), "skillConf", N(1.))?;
+    let target = c.object(&[("X", N(3.)), ("Y", N(4.)), ("dexter", N(0.9))]);
+    assert_eq!(
+        c.call(mode.clone(), "getPrec", vec![target.clone()])?,
+        N(0.625)
+    );
+    c.set(target.clone(), "Y", N(20.))?;
+    assert_eq!(c.call(mode, "getPrec", vec![target])?, N(0.95));
+    Ok(())
+}
+
+#[test]
+fn menu_event_target_is_a_display_object() {
+    let c = Runtime::default();
+    let clip = c.instance("MovieClip");
+    assert_eq!(c.cast(clip.clone(), "DisplayObject", false), clip);
+    assert_eq!(c.cast(c.instance("Bitmap"), "MovieClip", false), Null);
+}
+
+#[test]
+fn local_date_rolls_across_midnight() -> Result<()> {
+    let c = Runtime::default();
+    for (offset, expected) in [(180, "1970.01.01  3:00"), (-90, "1969.12.31  22:30")] {
+        c.local_offset_minutes.set(offset);
+        let value = c.call(c.class("Res"), "getDate", vec![N(2.)])?;
+        assert_eq!(c.text(value), expected);
+    }
+    Ok(())
+}
+
+#[test]
 fn vendor_cannot_remove_more_than_selected() -> Result<()> {
     let c = Runtime::default();
     let page = c.instance("PipPageVend");

@@ -1,0 +1,61 @@
+#Requires -Version 7.0
+param(
+    [switch]$Level2,
+    [string]$Game = $env:REMAINS_GAME,
+    [string]$FFDec = "$PSScriptRoot/../extracted/ffdec/ffdec-cli.jar"
+)
+$ErrorActionPreference = 'Stop'
+$Game = (Resolve-Path -LiteralPath $Game).Path
+$FFDec = (Resolve-Path -LiteralPath $FFDec).Path
+$swf = Join-Path $Game 'pfe.swf'
+$oldOffset = $env:MATRIX_OFFSET
+Push-Location "$PSScriptRoot/.."
+try {
+    $folder = if ($Level2) {'extracted/matrix2'} else {'extracted/matrix'}
+    $options = @()
+    if ($Level2) {$options += '--level2'}
+    $work = (New-Item -ItemType Directory -Force $folder).FullName
+    $air = (New-Item -ItemType Directory -Force "$work/air").FullName
+    $patch = (New-Item -ItemType Directory -Force "$work/patch").FullName
+    python tools/air_matrix.py @options
+    if ($LASTEXITCODE) {throw 'Failed to generate method inventory'}
+    [xml]$xml = Get-Content -Raw -LiteralPath "$Game/application.xml"
+    $xml.application.id = "local.Matrix$([guid]::NewGuid().ToString('N'))"
+    $xml.application.initialWindow.content = 'probe.swf'
+    $xml.application.initialWindow.visible = 'false'
+    $xml.Save("$air/application.xml")
+    'Remains level 1' | Set-Content "$air/sample.txt" -Encoding ascii -NoNewline
+    Copy-Item tools/matrix.as.in "$patch/MainFE.as"
+    & java -jar $FFDec -importScript $swf "$work/base.swf" $patch
+    if ($LASTEXITCODE) {throw 'MainFE import failed'}
+    # Res.getDate formats a fixed epoch timestamp in the AIR machine's local zone.
+    $env:MATRIX_OFFSET = [string]([TimeZoneInfo]::Local.GetUtcOffset([DateTimeOffset]::FromUnixTimeMilliseconds(2)).TotalMinutes)
+    if ($Level2) {
+        # The reference is used only to compare observations. Avoid optimizing
+        # thousands of temporary dynamic expressions on each clean build.
+        & cargo run --release --locked --config profile.release.package.remains-logic.opt-level=0 -p remains-import --example air_matrix --features remains-logic/level-two-reference -- "$work/cases.txt" $swf "$work/base.swf" > "$work/reference.log"
+        if ($LASTEXITCODE) {throw 'Reference capture failed'}
+        $options += '--reference'
+    }
+    & cargo run --release --locked -p remains-import --example air_matrix -- "$work/cases.txt" $swf "$work/base.swf" > "$work/rust.log"
+    if ($LASTEXITCODE) {throw 'AVM2 check or Rust capture failed'}
+    $log = "$air/air.log"
+    $p = Start-Process -FilePath "$Game/adl64.exe" -WorkingDirectory $air -ArgumentList "-runtime `"$Game\runtimes\air\win64`" application.xml" -WindowStyle Hidden -PassThru -RedirectStandardOutput "$air/out.log" -RedirectStandardError $log
+    try {
+        for ($i=0; $i -lt 240 -and !$p.HasExited; $i++) {
+            Start-Sleep -Milliseconds 250
+            if ((Get-Content $log -Tail 6) -contains 'DONE') {break}
+        }
+    } finally {
+        if (!$p.HasExited) {$p.Kill()}
+        $p.WaitForExit()
+    }
+    $files = @($swf,"$work/cases.txt","$air/probe.swf",$log,"$work/rust.log")
+    if ($Level2) {$files += "$work/reference.log"}
+    Get-FileHash -LiteralPath $files | ConvertTo-Json | Set-Content "$work/hashes.json"
+    python tools/air_matrix.py @options compare
+    if ($LASTEXITCODE) {throw "Matrix failed. See $work/report.txt"}
+} finally {
+    $env:MATRIX_OFFSET = $oldOffset
+    Pop-Location
+}

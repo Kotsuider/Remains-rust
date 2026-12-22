@@ -1,4 +1,4 @@
-//! Native level-one methods with shared object identity. No scripts are loaded at runtime.
+//! Rust implementations of AS3 methods with shared object identity. No scripts are loaded at runtime.
 //! One Runtime owns one session. Host callbacks implement platform operations.
 pub use V::*;
 pub use native::collision_unit_grid;
@@ -9,6 +9,8 @@ use std::{
 };
 mod generated;
 mod host;
+#[cfg(feature = "level-two-reference")]
+mod level_two;
 mod native;
 mod ops;
 mod scene;
@@ -108,6 +110,8 @@ pub struct Runtime {
     host: Host,
     pub elapsed_ms: Cell<f64>,
     pub unix_ms: Cell<f64>,
+    /// Minutes east of UTC for the timestamp being formatted. Defaults to UTC for replay.
+    pub local_offset_minutes: Cell<i32>,
 }
 impl Default for Runtime {
     fn default() -> Self {
@@ -128,6 +132,7 @@ impl Runtime {
             host,
             elapsed_ms: Cell::new(0.),
             unix_ms: Cell::new(0.),
+            local_offset_minutes: Cell::new(0),
         }
     }
     pub fn random(&self) -> f64 {
@@ -309,6 +314,20 @@ impl Runtime {
 
     /// Calls dispatch to the most specific implementation before delegating to the host.
     pub fn call(&self, obj: V, name: &str, args: Vec<V>) -> Result<V> {
+        self.call_frame(|| self.dispatch(self.resolve(obj), name, &args))
+    }
+
+    // Start lookup above the declaring class, keeping the original receiver
+    // for virtual calls made by the base implementation.
+    fn call_super(&self, obj: V, owner: &str, name: &str, args: Vec<V>) -> Result<V> {
+        let Some((method, false)) = generated::parent(owner).and_then(|base| lookup(base, name))
+        else {
+            return Err(Flow::Unbound(format!("{owner}.super.{name}")));
+        };
+        self.call_frame(|| method(self, obj, &args))
+    }
+
+    fn call_frame(&self, invoke: impl FnOnce() -> Result<V>) -> Result<V> {
         let depth = self.depth.get();
         if depth == 0 {
             self.remaining.set(1_000_000);
@@ -317,7 +336,7 @@ impl Runtime {
             return Err(Flow::Limit);
         }
         self.depth.set(depth + 1);
-        let result = self.dispatch(self.resolve(obj), name, &args);
+        let result = invoke();
         self.depth.set(depth);
         match result {
             Err(Flow::Return(v)) => Ok(v),
@@ -354,8 +373,10 @@ impl Runtime {
 fn lookup(class: &str, name: &str) -> Option<(Method, bool)> {
     let mut current = Some(class);
     while let Some(owner) = current {
-        if let Some(found) = native::lookup(owner, name).or_else(|| generated::lookup(owner, name))
-        {
+        let found = native::lookup(owner, name);
+        #[cfg(feature = "level-two-reference")]
+        let found = found.or_else(|| level_two::lookup(owner, name));
+        if let Some(found) = found.or_else(|| generated::lookup(owner, name)) {
             return Some(found);
         }
         current = generated::parent(owner);

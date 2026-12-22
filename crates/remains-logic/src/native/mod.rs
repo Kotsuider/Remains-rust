@@ -1,12 +1,14 @@
-//! Idiomatic, optimized Rust rewrites of level-one methods.
+//! Native Rust implementations of AS3 methods.
 //!
-//! Each submodule mirrors one functional block from `Docs/level-1.md` and
+//! Submodules follow the functional blocks in the level plans and
 //! exposes readable `snake_case` functions plus pure typed helpers where
 //! applicable. `Runtime` dispatch checks `lookup` here first and falls back
 //! to `crate::generated::lookup` for blocks that have not been migrated yet.
 
 use crate::{Method, Result, Runtime, V};
 
+mod audio;
+mod base;
 mod bosses;
 mod box_obj;
 mod creatures;
@@ -20,6 +22,8 @@ mod player;
 mod projectiles;
 mod resources;
 mod robots;
+#[cfg(not(feature = "level-two-reference"))]
+mod stage_two;
 mod stats;
 mod ui;
 mod units;
@@ -31,6 +35,15 @@ pub use location::collision_unit_grid;
 /// Dispatch table for rewritten level-one methods: `(class_name, method_name) -> (fn, is_static)`.
 pub(crate) fn lookup(name: &str, method: &str) -> Option<(Method, bool)> {
     match (name, method) {
+        ("Tile", "hole") => Some((base::hole, false)),
+        ("Tile", "getMaxY") => Some((base::surface_y, false)),
+        ("Tile", "inForm") => Some((base::in_form, false)),
+        ("Camera", "setKoord") => Some((base::set_coordinates, false)),
+        ("Game", "addNote") => Some((base::add_note, false)),
+        ("Obj", "command") => Some((base::command, false)),
+        ("Obj", "norma") => Some((base::limit_vector, false)),
+        ("Obj", "die" | "setVisState" | "Obj") => Some((base::empty, false)),
+        ("Obj", "save") => Some((base::save, false)),
         // Block 05: Location
         ("Location", "addPlayer") => Some((location::location_add_player, false)),
         ("Location", "addSignPost") => Some((location::location_add_sign_post, false)),
@@ -373,6 +386,10 @@ pub(crate) fn lookup(name: &str, method: &str) -> Option<(Method, bool)> {
         ("Snd", "musicLoaded") => Some((resources::snd_music_loaded, true)),
         ("Snd", "resLoaded") => Some((resources::snd_res_loaded, true)),
         ("Snd", "playMusic") => Some((resources::snd_play_music, true)),
+        ("Snd", "combatMusic") => Some((audio::combat_music, true)),
+        ("Snd", "mmLoaded") => Some((audio::menu_loaded, true)),
+        ("Snd", "updateMusicVol") => Some((audio::update_volume, true)),
+        ("Snd", "step") => Some((audio::step, true)),
         ("Snd", "stopMusic") => Some((resources::snd_stop_music, true)),
         ("Snd", "ps") => Some((resources::snd_ps, true)),
         ("Snd", "pshum") => Some((resources::snd_pshum, true)),
@@ -523,6 +540,9 @@ pub(crate) fn lookup(name: &str, method: &str) -> Option<(Method, bool)> {
         ("World", "waitLoadClick") => Some((world::world_wait_load_click, false)),
         ("World", "offLoadScreen") => Some((world::world_off_load_screen, false)),
         ("World", "getSave") => Some((world::world_get_save, false)),
+        #[cfg(not(feature = "level-two-reference"))]
+        _ => stage_two::lookup(name, method),
+        #[cfg(feature = "level-two-reference")]
         _ => None,
     }
 }

@@ -83,6 +83,20 @@ impl Runtime {
         }
     }
     pub(super) fn cast(&self, v: V, ty: &str, test: bool) -> V {
+        if matches!(v, S(_) | N(_) | B(_)) {
+            let yes = ty == "Object"
+                || matches!(
+                    (&v, ty),
+                    (S(_), "String") | (N(_), "Number") | (B(_), "Boolean")
+                );
+            return if test {
+                B(yes)
+            } else if yes {
+                v
+            } else {
+                Null
+            };
+        }
         let mut name = self.class_name(v.clone());
         let mut yes = matches!(v, Id(_))
             && (ty == "Object"
@@ -92,7 +106,15 @@ impl Runtime {
                 yes = true;
                 break;
             }
-            let Some(parent) = generated::parent(&name) else {
+            // The extracted fe.* inventory ends at the Flash display classes.
+            let Some(parent) = generated::parent(&name).or(match name.as_str() {
+                "MovieClip" => Some("Sprite"),
+                "Sprite" => Some("DisplayObjectContainer"),
+                "DisplayObjectContainer" | "TextField" => Some("InteractiveObject"),
+                "InteractiveObject" | "Bitmap" | "Shape" => Some("DisplayObject"),
+                "DisplayObject" => Some("EventDispatcher"),
+                _ => None,
+            }) else {
                 break;
             };
             name = parent.into();

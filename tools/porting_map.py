@@ -4,8 +4,10 @@ from collections import Counter, defaultdict
 from pathlib import Path
 if __package__:
     from .level_one import plan
+    from .level_two import plan as plan_two
 else:
     from level_one import plan
+    from level_two import plan as plan_two
 import re
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -17,7 +19,6 @@ NEXT = {
     "fe.unit.Unit.getXmlParam": "Параметры тела и скорости из данных персонажа",
     "fe.unit.UnitPlayer.setWeaponPos": "Точка крепления оружия",
     "fe.unit.UnitPlayer.changeArmor": "Выбор слоёв экипировки",
-    "fe.loc.Location.setDoor": "Размещение дверей",
     "fe.loc.Location.setObjects": "Объекты и триггеры комнаты",
 }
 METHOD = re.compile(r"^\s*(?:(?:public|private|internal|protected|static|final|override)\s+)+"
@@ -201,8 +202,8 @@ def write_layers(classes, methods, states):
                 "", ", ".join(f"`{k}`" for k in members), "", "</details>", ""]
     for level, keys in sorted(by_level.items()):
         out.extend([f'<a id="level-{level}"></a>', "", f"## Уровень {level}", ""])
-        if level == 1:
-            out.extend(["[План переноса по подсистемам](level-1.md)", ""])
+        if level in (1, 2):
+            out.extend([f"[План переноса по подсистемам](level-{level}.md)", ""])
         if level == 0:
             out.extend(["<details><summary>Описания классов и полей</summary>", "",
                         ", ".join(f"`{k}`" for k in sorted(classes)), "", "</details>", ""])
@@ -253,7 +254,7 @@ def generate():
     out.extend(["", "## Обновление", "",
         "Над функцией Rust поставьте строку вида "
         "`// @as3 partial fe.unit.Unit.run | Player motion only.` "
-        "Имена методов разделяются пробелами. Допустимы `partial`, `ported`, `verified`. Статус `generated` выставляет генератор уровня 1. "
+        "Имена методов разделяются пробелами. Допустимы `partial`, `ported`, `verified`. Статус `generated` выставляет генератор уровней 1 и 2. "
         "Для `verified` укажите проверку в комментарии. Перенесённые задачи удалите из NEXT в генераторе.",
         "", "После `cargo fmt` запустите `python tools/porting_map.py`. "
         "Опция `--check` проверяет актуальность без записи. Требуются Python 3.9+ и "
@@ -274,7 +275,8 @@ def generate():
                 out.append(f"- **{title}** — " + ", ".join(group))
         out.extend(["", "</details>", ""])
     return {OUTPUT: "\n".join(out), OUTPUT.with_name("porting-levels.md"): layers,
-            OUTPUT.with_name("level-1.md"): plan(levels, states)}
+            OUTPUT.with_name("level-1.md"): plan(levels, states),
+            OUTPUT.with_name("level-2.md"): plan_two(levels, states)}
 
 
 if __name__ == "__main__":

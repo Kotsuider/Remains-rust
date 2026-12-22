@@ -320,7 +320,9 @@ pub(crate) fn res_lp_name(c: &Runtime, _me: V, args: &[V]) -> Result<V> {
 // @as3 ported fe.Res.getDate | Format a millisecond Unix timestamp as `YYYY.MM.DD  H:MM`.
 pub(crate) fn res_get_date(c: &Runtime, _me: V, args: &[V]) -> Result<V> {
     let ms = arg_num(c, args, 0, f64::NAN);
-    Ok(S(format_timestamp_ms(ms)))
+    Ok(S(format_timestamp_ms(
+        ms + f64::from(c.local_offset_minutes.get()) * 60_000.0,
+    )))
 }
 
 // @as3 ported fe.Res.numb | Format a number rounded to one decimal place (omitting `.0`).

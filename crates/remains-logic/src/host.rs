@@ -3,6 +3,7 @@ use super::*;
 pub(super) fn constant(class: &str, key: &str) -> Option<V> {
     Some(match (class, key) {
         ("Math", "PI") => N(std::f64::consts::PI),
+        ("ProgressEvent", "PROGRESS") => s("progress"),
         ("BitmapDataChannel", "GREEN") => N(2.),
         ("BitmapDataChannel", "ALPHA") => N(8.),
         ("Keyboard", k) => N(match k {
@@ -93,6 +94,12 @@ impl Runtime {
                 }
             }
             "Object" => Ok(self.object(&[])),
+            "XML" => self.xml(&self.text(args.first().cloned().unwrap_or(U))),
+            _ if lookup(name, name).is_some() => {
+                let obj = self.instance(name);
+                self.call(obj.clone(), name, args)?;
+                Ok(obj)
+            }
             "BitmapData" => self.bitmap(
                 self.num(args[0].clone()) as usize,
                 self.num(args[1].clone()) as usize,
@@ -103,7 +110,7 @@ impl Runtime {
                 let ms = args
                     .first()
                     .map_or(self.unix_ms.get(), |v| self.num(v.clone()));
-                let dt = (ms / 60000.).floor() as i64;
+                let dt = (ms / 60000.).floor() as i64 + i64::from(self.local_offset_minutes.get());
                 let days = dt.div_euclid(1440) + 719468;
                 let era = days.div_euclid(146097);
                 let d = days.rem_euclid(146097);
@@ -146,6 +153,14 @@ impl Runtime {
                 "floor" => n(0).floor(),
                 "round" => (n(0) + 0.5).floor(),
                 "sqrt" => n(0).sqrt(),
+                "max" => args.iter().fold(f64::NEG_INFINITY, |a, v| {
+                    let b = self.num(v.clone());
+                    if a.is_nan() || b.is_nan() {
+                        f64::NAN
+                    } else {
+                        a.max(b)
+                    }
+                }),
                 "min" => args.iter().fold(f64::INFINITY, |a, v| {
                     let b = self.num(v.clone());
                     if a.is_nan() || b.is_nan() {
@@ -162,6 +177,15 @@ impl Runtime {
         }
         if name == "toString" {
             return Ok(S(self.text(obj)));
+        }
+        if let N(value) = obj
+            && name == "toFixed"
+        {
+            let digits = n(0).trunc();
+            if !(0.0..=20.0).contains(&digits) {
+                return Err(Flow::Error("invalid toFixed precision".into()));
+            }
+            return Ok(S(format!("{:.*}", digits as usize, value)));
         }
         if name == "attribute" {
             return self.get(obj, &format!("@{}", self.text(at(0))));
@@ -180,6 +204,13 @@ impl Runtime {
             let size = text.chars().count();
             let pos = |x: usize| n(x).max(0.) as usize;
             return Ok(match name {
+                "replaceAll" => S(text.replace(&key, &self.text(at(1)))),
+                "stripDialogControls" => S(text.replace(['\u{8}', '\r', '\t'], "")),
+                "charCodeAt" => N(if n(0) < 0. {
+                    f64::NAN
+                } else {
+                    text.encode_utf16().nth(pos(0)).map_or(f64::NAN, f64::from)
+                }),
                 "replace" => S(if key == "\r\n" || key == "@lp" {
                     text.replace(&key, &self.text(at(1)))
                 } else {
@@ -224,6 +255,50 @@ impl Runtime {
         }
         if let Id(i) = obj {
             match name {
+                "attributes" if class == "XML" => {
+                    let attrs = {
+                        let rows = self.rows.borrow();
+                        let row = &rows[i];
+                        row.order
+                            .iter()
+                            .filter_map(|key| {
+                                Some((key.strip_prefix('@')?.to_owned(), row.props[key].clone()))
+                            })
+                            .collect::<Vec<_>>()
+                    };
+                    let mut nodes = Vec::new();
+                    for (key, value) in attrs {
+                        let node = self.instance("XML");
+                        self.set(node.clone(), "#name", S(key))?;
+                        self.set(node.clone(), "#text", S(self.text(value)))?;
+                        nodes.push(node);
+                    }
+                    return Ok(self.array(nodes));
+                }
+                "name" if class == "XML" => return self.get(obj, "#name"),
+                "splice" if class == "Array" => {
+                    let len = self.rows.borrow()[i].length;
+                    let index = n(0) as isize;
+                    let start = if index < 0 {
+                        len.saturating_sub(index.unsigned_abs())
+                    } else {
+                        len.min(index as usize)
+                    };
+                    let count = if args.len() < 2 {
+                        len - start
+                    } else {
+                        (n(1) as usize).min(len - start)
+                    };
+                    let mut tail = (start..len)
+                        .map(|k| self.get(obj.clone(), &k.to_string()))
+                        .collect::<Result<Vec<_>>>()?;
+                    let removed = tail.splice(..count, args.iter().skip(2).cloned()).collect();
+                    self.set(obj.clone(), "length", N(start as f64))?;
+                    for (offset, value) in tail.into_iter().enumerate() {
+                        self.set(obj.clone(), &(start + offset).to_string(), value)?;
+                    }
+                    return Ok(self.array(removed));
+                }
                 "getChildAt" | "getChildByName" | "addChild" | "removeChild" | "contains" => {
                     return self.child_op(i, name, at(0));
                 }

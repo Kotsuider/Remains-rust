@@ -64,6 +64,90 @@ public function probe(e:Event):void {
         trace("L1","red",PipPage.red("a"));
         w.t_battle=0;w.loc.t_alarm=0;w.land.loc_t=121;
         trace("L1","out",w.possiblyOut());w.t_battle=1;trace("L1","battle",w.possiblyOut());
+        w.t_battle=0;
+        w.land.loc_t=120;
+        trace("L1","timeout",w.possiblyOut());
+        w.loc.t_alarm=1;
+        trace("L1","alarm",w.possiblyOut());
+        magic.precision=8;
+        magic.precMult=1.5;
+        for(i=0;i<=12;i++){
+            trace("L1","xpOld"+i,w.pers.xpProgress06(i));
+            trace("L1","prec"+i,magic.resultPrec(i/4,2));
+            trace("L1","bat"+i,weapon.resultDamage(i-4,i/4));
+            trace("L1","spell"+i,magic.resultDamage(i-4,i/4));
+        }
+        trace("L1","yel",PipPage.yel("12"));
+        trace("L1","blue",PipPage.blue("12"));
+        trace("L1","pink",PipPage.pink("12"));
+        var times:Array=[0,499,500,59499,59500,3599499,3599500,86400000];
+        for(i=0;i<times.length;i++)trace("L1","time"+i,Res.gameTime(times[i]));
+        var j:int=0;
+        for(i=-1;i<=49;i++){
+            for(j=-1;j<=26;j++){
+                trace("L1","grid"+i+"_"+j,w.loc.collisionUnit(i*40,j*40,36,55));
+            }
+        }
+        for(i=1;i<=47;i++){
+            for(j=1;j<=24;j++)w.loc.space[i][j].visi=((i*24+j)%257)/256;
+        }
+        w.grafon.setLight();
+        for(i=1;i<=47;i++){
+            for(j=1;j<=24;j++)trace("L1","pixel"+i+"_"+j,w.grafon.lightBmp.getPixel32(i,j+1));
+        }
+        var info:Object=new PipPageInfo(w.pip,"info");
+        var view:Object=info.map.parent;
+        view.parent.fon.width=700;
+        view.parent.fon.height=570;
+        for(i=-1;i<=1;i++){
+            view.plTag.x=100*i;
+            view.plTag.y=50*i;
+            info.funCenter(null);
+            trace("L1","mapX"+i,view.x);
+            trace("L1","mapY"+i,view.y);
+        }
+        for(i=-1;i<=21;i++){
+            trace("L1","skill"+i,w.pers.getSkLevel(i));
+            trace("L1","bonus"+i,w.pers.getSkBonus(i));
+        }
+        var skills:Array=["attack","defense","knowl","other",""];
+        for(i=0;i<skills.length;i++)trace("L1","post"+i,w.pers.skillIsPost(skills[i]));
+        w.pers.lockPick=7;w.pers.hacker=9;w.pers.remine=11;
+        w.pers.unlockMaster=3;w.pers.hackerMaster=5;
+        w.pers.torsHP=3;w.pers.legsHP=3;w.pers.bloodHP=3;
+        w.pers.signal=15;
+        for(i=0;i<7;i++){
+            w.pers.repair=i;
+            trace("L1","repair"+i,w.pers.getLockTip(4));
+            w.pers.headHP=i;
+            w.pers.possLockPick=0;
+            trace("L1","health"+i,w.pers.dopusk());
+            trace("L1","lock"+i,w.pers.getLockTip(i));
+            w.pers.possLockPick=1;
+            trace("L1","pick"+i,w.pers.getLockTip(i));
+            trace("L1","master"+i,w.pers.getLockMaster(i));
+        }
+        weapon.precision=8;weapon.precMult=1.5;g.precMultCont=1.25;
+        trace("L1","precision",weapon.resultPrec(0.5,2));
+        trace("L1","rapid",weapon.resultRapid(7,2));
+        var actors:Array=[new UnitAIRobot(),new UnitAlicorn("1"),new UnitAnt(),
+            new UnitBossNecr(),new UnitBossRaider(),new UnitGutsy(),new UnitHellhound(),
+            new UnitMonstrik("rat"),new UnitMsp(),new UnitProtect(),new UnitRaider("1"),
+            new UnitRoller(),new UnitSentinel(),new UnitZombie("1"),new UnitFish()];
+        for(i=0;i<actors.length;i++){
+            var actor:Object=actors[i];
+            for(j=0;j<4;j++){
+                actor.stay=j==0 && !(actor is UnitFish);
+                actor.isFly=j==1;actor.isLaz=j==2?1:0;actor.isPlav=j==3;
+                actor.plavdy=3;actor.jumpdy=12;actor.accel=2;actor.storona=-1;
+                actor.dx=5;actor.dy=j==1?-13:2;
+                if(actor is UnitFish)actor.jump();else actor.jump(0.75);
+                trace("L1","dx"+i+"_"+j,actor.dx);
+                trace("L1","dy"+i+"_"+j,actor.dy);
+                trace("L1","fly"+i+"_"+j,actor.isFly);
+                trace("L1","climb"+i+"_"+j,actor.isLaz);
+            }
+        }
     } catch(err:Error){trace("ERROR",err,err.getStackTrace());}
     trace("DONE");
 }

@@ -1,4 +1,4 @@
-"""Lower level-one FFDec methods to Rust control flow. No bytecode or source interpreter."""
+"""Lower level-one and level-two FFDec methods to Rust control flow. No bytecode or source interpreter."""
 from pathlib import Path
 import ast
 import subprocess
@@ -7,6 +7,7 @@ import re
 from collections import Counter
 from porting_map import ROOT, SCRIPTS, inventory, graph, tiers
 from level_one import BLOCKS
+from level_two import BLOCKS as LEVEL_TWO
 
 OUT = ROOT / "crates/remains-logic/src/generated"
 LEX = re.compile(r'''\s+|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\d+(?:\.\d+)?(?:[eE][+-]?\d+)?|[\w$]+|[+*/!<>=-]=|\+\+|--|&&|\|\||.''')
@@ -21,6 +22,10 @@ class Parser:
         source = source.replace("Vector.<BitmapData>", "Array").replace("§default§", "default")
         source = source.replace(r'/\r\n/g', r'"\r\n"').replace('/@lp/g', '"@lp"')
         source = re.sub(r'<all>.*?</all>', 'defaultLanguages()', source, flags=re.S)
+        # These global expressions contain only literal text or a character set.
+        for pattern, literal in [(r'/\[/g', '['), (r'/\]/g', ']'), (r'/\[br\]/g', '[br]')]:
+            source = source.replace('.replace(' + pattern + ',', '.replaceAll(' + quote(literal) + ',')
+        source = source.replace(r'.replace(/[\b\r\t]/g,"")', '.stripDialogControls()')
         self.tokens = [s for s in LEX.findall(source) if not s.isspace()] + ["EOF"]
         self.pos = 0
         self.types = {}
@@ -159,6 +164,12 @@ class Parser:
         if self.eat("for"):
             each = self.eat("each")
             self.need("(")
+            if not each and self.eat(";"):
+                cond = self.expr()
+                self.need(";")
+                step = self.expr()
+                self.need(")")
+                return "counted", cond, step, self.block()
             var = self.take()
             self.need("in")
             source = self.expr()
@@ -192,6 +203,8 @@ class Parser:
             s = ("var",name,self.expr() if self.eat("=") else None)
         elif self.eat("return"):
             s = ("return",self.expr() if self.peek()!=";" else ("id","undefined"))
+        elif self.eat("continue"):
+            s = ("continue",)
         elif self.eat("break"):
             s = ("break",)
         else:
@@ -200,18 +213,23 @@ class Parser:
         return s
 
 
-def sources():
+def sources(level=1, include_manual=False):
     classes, lines = inventory()
     levels, _ = tiers(graph(classes, lines))
-    blocks = {name:i for i,(_,group,_) in enumerate(BLOCKS,1) for name in group.split()}
+    order = BLOCKS if level == 1 else LEVEL_TWO
+    blocks = {name:i for i,(_,group,_) in enumerate(order,1) for name in group.split()}
+    adapters = {"Pt": "addVisual remVisual setNull", "Obj": "bindMove locout", "Bonus": "setSize", "Tile": "setZForm", "BlitAnim":"step restart setStab", "Land":"saveObjs", "Location":"setKolEn"}
     for owner, names in classes.items():
         name = owner.split(".")[-1]
-        if blocks.get(name,0) < 5:
+        if level == 1 and blocks.get(name,0) < 5:
             continue
         src = SCRIPTS.joinpath(*owner.split(".")).with_suffix(".as").read_text(encoding="utf-8-sig").splitlines()
         for method in names:
             key = owner+"."+method
-            if levels[key]!=1 or key=="fe.loc.Location.colorFilter":
+            adapter = level == 2 and not include_manual and method in adapters.get(name, "").split()
+            if not adapter and levels[key] != level or key == "fe.loc.Location.colorFilter":
+                continue
+            if level == 2 and not include_manual and (name == "Snd" or key == "fe.loc.Location.lighting"):
                 continue
             body = src[lines[key]-1:]
             text = "\n".join(l.strip() for l in body[:body.index("      }")+1] if l.strip())
@@ -219,7 +237,7 @@ def sources():
                 parser = Parser(text)
             except Exception as err:
                 raise ValueError(f"{key}: {err}") from err
-            yield blocks[name], key, name, parser
+            yield (0 if adapter else blocks[name]), key, name, parser
 
 def symbol(name):
     return 'local_' + name.strip('_')
@@ -276,7 +294,7 @@ class Rust:
                 return literals[name]
             if name in self.p.types:
                 return symbol(name)+'.clone()'
-            if name[0].isupper() and name not in ("X","Y","X1","X2","Y1","Y2") and '_' not in name:
+            if name.startswith("visCur") or name[0].isupper() and name not in ("X","Y","X1","X2","Y1","Y2") and '_' not in name:
                 return f'c.class({quote(name)})'
         if tag in ('id','prop','index'):
             obj,key=self.target(node)
@@ -321,6 +339,8 @@ class Rust:
                     return f'c.coerce({x(args[0])},{quote(fn)})'
                 if fn in ('getTimer','trace','getDefinitionByName','defaultLanguages'):
                     return f'c.global({quote(fn)},{argv})?'
+            if callee[0] == "prop" and callee[1] == ("id", "super"):
+                return f'c.call_super(me.clone(),{quote(self.owner)},{quote(callee[2])},{argv})?'
             obj,key=self.target(callee)
             self.calls.add(key.strip('"'))
             return f'c.call({obj},{key},{argv})?'
@@ -342,6 +362,18 @@ class Rust:
             elif tag=='var':
                 if a[1]:
                     line('let _ = '+self.assign(('id',a[0]),'=',x(a[1]))+';')
+            elif tag=='continue':
+                line('continue;')
+            elif tag=='counted':
+                # Run the increment before each subsequent condition, including after continue.
+                line('let mut first_iteration=true;')
+                line('loop {')
+                line('    if !first_iteration { let _ = '+x(a[1])+'; }')
+                line('    first_iteration=false;')
+                line('    if !c.truth('+x(a[0])+'){break;}')
+                line('    c.tick()?;')
+                self.sub(a[2])
+                line('}')
             elif tag=='break':
                 line('break;')
             elif tag=='if':
@@ -400,7 +432,9 @@ class Rust:
                 f'pub(super) fn {ident}(c:&Runtime,me:V,args:&[V])->Result<V>{{\n'
                 +'\n'.join(self.lines)+'\n}\n')
 
-def generate():
+def generate(level=1):
+    out = OUT if level == 1 else OUT.with_name("level_two")
+    out.mkdir(exist_ok=True)
     from class_fields import FIELD, KEYWORDS, GAME_FIELDS, LAND_FIELDS
     classes, _ = inventory()
     short = {n.split('.')[-1] for n in classes}
@@ -431,7 +465,7 @@ def generate():
             statics[name][f]=name
     modules={}
     funcs=[]
-    for i,key,name,p in sources():
+    for i,key,name,p in sources(level):
         fields={}
         here=name
         while here in short:
@@ -446,16 +480,21 @@ def generate():
     for i,items in modules.items():
         name=f'block_{i:02}'
         mod.append(f'mod {name};')
-        (OUT/(name+'.rs')).write_bytes((header+'use super::*;\n\n'+'\n'.join(items)).encode())
-    mod+=['pub(super) fn parent(name:&str)->Option<&\'static str>{match name{',
-          *[f'"{k}"=>Some("{v}"),' for k,v in base.items()],'_=>None}}',
-          'pub(super) fn lookup(name:&str,method:&str)->Option<(Method,bool)>{match (name,method){',*funcs,'_=>None}}',
-          'pub(super) fn seed(c:&Runtime,id:usize,name:&str,shared:bool){match (name,shared){',*seed,'_=>{}}}']
-    (OUT/'mod.rs').write_bytes(('\n'.join(mod)+'\n').encode())
-    subprocess.run(["rustfmt", "--edition", "2024", str(OUT/"mod.rs")], check=True)
+        (out/(name+'.rs')).write_bytes((header+'use super::*;\n\n'+'\n'.join(items)).encode())
+    if level == 1:
+        mod+=['pub(super) fn parent(name:&str)->Option<&\'static str>{match name{',
+              *[f'"{k}"=>Some("{v}"),' for k,v in base.items()],'_=>None}}']
+    mod+=['pub(super) fn lookup(name:&str,method:&str)->Option<(Method,bool)>{match (name,method){',*funcs,'_=>None}}']
+    if level == 1:
+        mod+=['pub(super) fn seed(c:&Runtime,id:usize,name:&str,shared:bool){match (name,shared){',*seed,'_=>{}}}']
+    (out/'mod.rs').write_bytes(('\n'.join(mod)+'\n').encode())
+    subprocess.run(["rustfmt", "--edition", "2024", str(out/"mod.rs")], check=True)
     print(len(funcs),'Rust methods in',len(modules),'blocks')
     print('Member calls:', ' '.join(sorted(EXTERNAL)))
 
 
 if __name__=="__main__":
-    generate()
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--level", type=int, choices=(1, 2), default=1)
+    generate(parser.parse_args().level)

@@ -1,0 +1,203 @@
+package {
+ import flash.display.MovieClip;
+ import flash.events.Event;
+ import flash.events.ProgressEvent;
+ import flash.events.MouseEvent;
+ import flash.events.KeyboardEvent;
+ import flash.display.BitmapData;
+ import flash.net.SharedObject;
+ import flash.utils.getTimer;
+ import flash.utils.getDefinitionByName;
+ import flash.utils.getQualifiedClassName;
+ public class MainFE extends MovieClip {
+    public var zastavka:MovieClip;
+    public var awaiting:int=0;
+    public var reachedParent:Boolean;
+    public function onBubble(e:Event):void {reachedParent=true;}
+    public function fileDone(e:Event):void {
+        trace("FILE",e.target.name,e.target.data.length);
+        awaiting--;
+        if(awaiting==0)trace("DONE");
+    }
+    public function lookupClip(name:String):Object {return new MovieClip();}
+    public function lookupEmpty(name:String):Object {return null;}
+    public function lookupObject(name:String):Object {return {id:name};}
+    public function MainFE(){
+        super();
+        stop();
+        addEventListener(Event.ENTER_FRAME,waitForLoad);
+    }
+    public function waitForLoad(e:Event):void {
+        if(loaderInfo.bytesLoaded<loaderInfo.bytesTotal)return;
+        removeEventListener(Event.ENTER_FRAME,waitForLoad);
+        nextFrame();
+        addEventListener(Event.ENTER_FRAME,probe);
+    }
+    public function readValue(vars:Object,s:String):* {
+        var cls:Class;
+        var clip:MovieClip;
+        if(s=="inputFile"){
+            cls=getDefinitionByName("flash.filesystem.File") as Class;
+            var input:Object=cls.applicationDirectory.resolvePath("sample.txt");
+            input.addEventListener("complete",fileDone);
+            return input;
+        }
+        if(s=="+fe.TextLoader"){
+            cls=getDefinitionByName("fe.TextLoader") as Class;
+            return new cls("text_ru.xml");
+        }
+        if(s=="attached"){
+            clip=new MovieClip();
+            var rootClip:MovieClip=new MovieClip();
+            rootClip.addChild(clip);
+            return clip;
+        }
+        if(s=="progress")return new ProgressEvent("progress",false,false,2,8);
+        if(s=="now")return new Date();
+        if(s=="favorites"){
+            clip=new MovieClip();
+            for(var j:int=1;j<=50;j++){
+                var child:MovieClip=new MovieClip();
+                child.name="s"+j;
+                clip.addChild(child);
+            }
+            return clip;
+        }
+        if(s=="stageClip")return this;
+        if(s=="+fe.graph.Material"){
+            cls=getDefinitionByName("fe.graph.Material") as Class;
+            return new cls(new XML("<x/>"));
+        }
+        if(s=="+fe.loc.LandLoader"){
+            cls=getDefinitionByName("fe.loc.LandLoader") as Class;
+            return new cls("test");
+        }
+        if(s=="buttons"){
+            clip=new MovieClip();
+            for(var k:int=0;k<6;k++){
+                var button:MovieClip=new MovieClip();
+                button.name="but"+k;
+                clip.addChild(button);
+            }
+            return clip;
+        }
+        if(s=="pony") {
+            cls=getDefinitionByName("visualGUI") as Class;
+            clip=new cls();
+            return clip.status.pon;
+        }
+        if(s=="square"){
+            clip=new MovieClip();
+            clip.graphics.beginFill(0);
+            clip.graphics.drawRect(0,0,10,10);
+            clip.graphics.endFill();
+            return clip;
+        }
+        if(s=="clipLookup")return {getObj:lookupClip};
+        if(s=="emptyLookup")return {getObj:lookupEmpty};
+        if(s=="lookup")return {getObj:lookupObject};
+        if(s=="keys")return new Vector.<Boolean>(256);
+        if(s=="settings")return SharedObject.getLocal("matrixSettings");
+        if(s=="mouse")return new MouseEvent("click");
+        if(s=="key")return new KeyboardEvent("keyUp",false,false,0,65);
+        if(s=="bitmap")return new BitmapData(49,28,true,0);
+        if(s=="opaque")return new BitmapData(49,28,true,0xff000000);
+        if(s=="null")return null;
+        if(s=="undefined")return undefined;
+        if(s=="true")return true;
+        if(s=="false")return false;
+        if(s=="[]")return [];
+        if(s=="{}")return {};
+        if(s.charAt(0)=="'")return s.substr(1);
+        if(s.charAt(0)=="<")return new XML(s);
+        if(s.charAt(0)=="+"){
+            cls=getDefinitionByName(s.substr(1)) as Class;
+            return new cls();
+        }
+        if(s.charAt(0)=="@")return getDefinitionByName(s.substr(1));
+        if(!isNaN(Number(s)))return Number(s);
+        var path:Array=s.split(".");
+        var v:* = vars;
+        for(var i:int=0;i<path.length;i++)v=v[path[i]];
+        return v;
+    }
+    public function runCase(parts:Array):String {
+        var vars:Object={};
+        var cmds:Array=parts[1].split(";");
+        var i:int;
+        var k:int;
+        var v:*;
+        var target:*;
+        var path:String;
+        for(i=0;i<cmds.length;i++){
+            k=cmds[i].indexOf("=");
+            path=cmds[i].substr(0,k);
+            v=readValue(vars,cmds[i].substr(k+1));
+            k=path.lastIndexOf(".");
+            target=k<0?vars:readValue(vars,path.substr(0,k));
+            target[path.substr(k+1)]=v;
+        }
+        var args:Array=[];
+        var tokens:Array=parts[2].split(",");
+        for(i=0;i<tokens.length;i++){
+            if(tokens[i]!="")args.push(readValue(vars,tokens[i]));
+        }
+        var method:String=parts[0].split(".").pop();
+        trace("CALL",parts[0]);
+        var start:int=getTimer();
+        if(method=="nsClick"){
+            var parentClip:MovieClip=new MovieClip();
+            var childClip:MovieClip=new MovieClip();
+            parentClip.addChild(childClip);
+            reachedParent=false;
+            parentClip.addEventListener("click",onBubble);
+            childClip.addEventListener("click",vars.me[method]);
+            childClip.dispatchEvent(new MouseEvent("click",true));
+            return String(!reachedParent);
+        }
+        if(method==parts[0].split(".")[0] && method!="Part"){
+            var ctor:Class=vars.me as Class;
+            if(args.length==1)vars.me=new ctor(args[0]);
+            if(args.length==2)vars.me=new ctor(args[0],args[1]);
+            if(args.length==3)vars.me=new ctor(args[0],args[1],args[2]);
+            if(args.length==4)vars.me=new ctor(args[0],args[1],args[2],args[3]);
+            if(args.length==5)vars.me=new ctor(args[0],args[1],args[2],args[3],args[4]);
+        }
+        else if(vars.trigger){
+            vars.trigger.addEventListener("click",vars.me[method]);
+            vars.trigger.dispatchEvent(new MouseEvent("click"));
+        }
+        else if(method=="Part")vars.ret=undefined;
+        else vars.ret=vars.me[method].apply(vars.me,args);
+        if(method=="selectHandler")awaiting++;
+        if(method=="time___metr"){
+            if(vars.me.d1!=vars.me.d2 || vars.me.d1<start || vars.me.d1>getTimer())throw new Error("clock");
+            return "synchronized";
+        }
+        if(method=="drawMapObj")return String(vars.b.getPixel(0,0));
+        var result:Array=[];
+        tokens=parts[3].split(",");
+        for(i=0;i<tokens.length;i++){
+            v=readValue(vars,tokens[i]);
+            if(typeof v=="string")result.push("s:"+String(v));
+            else if(typeof v=="xml")result.push("xml:"+String(v));
+            else if(v!==null && typeof v=="object")result.push("@"+getQualifiedClassName(v).split("::").pop());
+            else result.push(String(v));
+        }
+        return result.join("|");
+    }
+    public function probe(e:Event):void {
+        removeEventListener(Event.ENTER_FRAME,probe);
+        var data:String="MATRIX_CASES";
+        trace("ZONE",new Date(2).timezoneOffset);
+        var lines:Array=data.split("\n");
+        for(var i:int=0;i<lines.length;i++){
+            if(!lines[i])continue;
+            var parts:Array=lines[i].split("|");
+            try{trace("A",parts[0],runCase(parts));}
+            catch(err:Error){trace("A",parts[0],"!"+err);}
+        }
+        if(awaiting==0)trace("DONE");
+    }
+ }
+}
