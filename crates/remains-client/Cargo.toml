@@ -4,6 +4,7 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
+remains-logic = { path = "../remains-logic" }
 remains-sim = { path = "../remains-sim" }
 remains-import = { path = "../remains-import" }
 winit = { version = "0.30", default-features = false, features = ["rwh_06"] }

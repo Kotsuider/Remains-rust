@@ -4,7 +4,7 @@ use remains_sim::Point;
 pub struct Camera {
     previous: Point,
     focus: Point,
-    zoom: u8,
+    pub scale: f32,
 }
 
 impl Camera {
@@ -24,20 +24,9 @@ impl Camera {
         }
     }
 
-    // @as3 partial fe.inter.Camera.setZoom | Native view, cover and fit using the logical stage. No menu persistence.
-    pub fn cycle(&mut self) {
-        self.zoom = (self.zoom + 1) % 3;
-    }
-
     pub fn view(&self, alpha: f64, width: u32, height: u32) -> [f32; 4] {
         let size = [width as f32, height as f32];
-        let fit = (size[0] / 1920.).min(size[1] / 1000.);
-        let cover = (size[0] / 1920.).max(size[1] / 1000.);
-        let scale = match self.zoom {
-            1 => cover,
-            2 => fit,
-            _ => (size[0] / 1280.).min(size[1] / 800.).max(cover),
-        };
+        let scale = self.scale;
         let offset = |prev: f64, pos: f64, pixels: f32, limit: f32, bias: f32| {
             let focus = (prev + (pos - prev) * alpha) as f32;
             let span = pixels / scale;

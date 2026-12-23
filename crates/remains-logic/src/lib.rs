@@ -9,6 +9,8 @@ use std::{
 };
 mod generated;
 mod host;
+#[cfg(feature = "level-five-reference")]
+mod level_five;
 #[cfg(feature = "level-four-reference")]
 mod level_four;
 #[cfg(feature = "level-three-reference")]
@@ -348,6 +350,15 @@ impl Runtime {
         }
         Ok(value)
     }
+    /// Snapshot of enumerable property names, including associative Array keys.
+    pub fn keys(&self, obj: V) -> Result<Vec<String>> {
+        Ok(self
+            .items(obj, false)?
+            .into_iter()
+            .map(|k| self.text(k))
+            .collect())
+    }
+
     fn items(&self, obj: V, values: bool) -> Result<Vec<V>> {
         let Id(i) = self.resolve(obj) else {
             return Ok(vec![]);
@@ -432,6 +443,8 @@ fn lookup(class: &str, name: &str) -> Option<(Method, bool)> {
         let found = found.or_else(|| level_three::lookup(owner, name));
         #[cfg(feature = "level-four-reference")]
         let found = found.or_else(|| level_four::lookup(owner, name));
+        #[cfg(feature = "level-five-reference")]
+        let found = found.or_else(|| level_five::lookup(owner, name));
         if let Some(found) = found.or_else(|| generated::lookup(owner, name)) {
             return Some(found);
         }

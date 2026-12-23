@@ -1,5 +1,7 @@
 // Columns of a small built-in 5x7 diagnostic font, bit 0 at the top.
 const GLYPHS: &[(u8, [u8; 5])] = &[
+    (b'(', [0, 28, 34, 65, 0]),
+    (b')', [0, 65, 34, 28, 0]),
     (b'+', [8, 8, 62, 8, 8]),
     (b'A', [126, 9, 9, 9, 126]),
     (b'B', [127, 73, 73, 73, 54]),
@@ -67,7 +69,7 @@ pub fn scene_data(grid: &remains_import::Grid, label: &str) -> Vec<u32> {
         "AD MOVE SHIFT RUN X DASH SPACE JUMP W UP S DOWN SS DROP P PAUSE",
         "LIVE / 30 HZ",
         "PAUSED      ",
-        "F1-F4 F7-F11  F5 MAP F6 ZOOM",
+        "F1-F4 F7-F11  F5 MAP F6 ZOOM G ARMORY",
     ] {
         let start = data.len();
         for byte in text.bytes() {
@@ -79,9 +81,24 @@ pub fn scene_data(grid: &remains_import::Grid, label: &str) -> Vec<u32> {
     }
     // Runtime object positions follow the tiles and six rows of glyphs.
     debug_assert_eq!(data.len(), OBJECT_OFFSET);
-    data.resize(LIGHTS_OFFSET + 1 + MAX_LIGHTS * 6, 0);
+    data.resize(PANEL_OFFSET + PANEL_SIZE, 0);
     data
 }
 pub const OBJECT_OFFSET: usize = 1200 + 6 * 384;
 pub const LIGHTS_OFFSET: usize = OBJECT_OFFSET + 1 + 32 * 4;
 pub const MAX_LIGHTS: usize = 24;
+
+pub const PANEL_OFFSET: usize = LIGHTS_OFFSET + 1 + MAX_LIGHTS * 6;
+const PANEL_SIZE: usize = 1 + 384 * (3 + crate::inventory::PAGE);
+pub fn panel_data(lines: &[String]) -> Vec<u32> {
+    let mut data = vec![0; PANEL_SIZE];
+    data[0] = lines.len() as u32;
+    for (row, line) in data[1..].chunks_mut(384).zip(lines) {
+        for (cell, ch) in row.chunks_mut(6).zip(line.bytes().take(32)) {
+            let byte = ch.to_ascii_uppercase();
+            let bits = GLYPHS.iter().find(|g| g.0 == byte).map_or([64; 5], |g| g.1);
+            cell[..5].copy_from_slice(&bits.map(u32::from));
+        }
+    }
+    data
+}

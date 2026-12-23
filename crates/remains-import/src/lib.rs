@@ -9,7 +9,7 @@ mod materials;
 mod objects;
 pub mod player;
 mod textures;
-pub use materials::Materials;
+pub use materials::{Magazine, Materials};
 pub use remains_data::{Coord, Grid, HEIGHT, Land, Room, WIDTH};
 pub use textures::Textures;
 pub const ROOM: &str = "room_1_0";
@@ -149,10 +149,13 @@ fn placed_rooms(
     let mut reader = Reader::from_str(xml);
     let mut name = None;
     let mut grid = Grid::default();
+    let mut container = None;
     let mut water = HEIGHT;
     let mut row = 0;
     loop {
-        match reader.read_event()? {
+        let event = reader.read_event()?;
+        let nested = matches!(event, Event::Start(_));
+        match event {
             Event::Start(e) if e.name().as_ref() == b"room" => {
                 coord = match (e.try_get_attribute("x")?, e.try_get_attribute("y")?) {
                     (Some(x), Some(y)) => {
@@ -205,8 +208,30 @@ fn placed_rooms(
                 }
             }
             Event::Empty(e) | Event::Start(e) if name.is_some() && e.name().as_ref() == b"obj" => {
+                container = None;
                 if let Some(spawn) = objects::placement(&e, materials, mirror)? {
+                    if nested
+                        && e.try_get_attribute("lock")?
+                            .is_none_or(|a| a.value.as_ref() == b"0")
+                    {
+                        container = Some(grid.1.boxes.len());
+                    }
                     grid.1.boxes.push(spawn);
+                }
+            }
+            Event::End(e) if e.name().as_ref() == b"obj" => container = None,
+            Event::Empty(e) | Event::Start(e) if e.name().as_ref() == b"item" => {
+                if let Some(index) = container {
+                    let mut a = attributes(&e)?;
+                    let id = a.remove("id").ok_or("missing item id")?;
+                    let count = a
+                        .get("kol")
+                        .map(|v| v.parse::<u32>())
+                        .transpose()?
+                        .unwrap_or(1);
+                    if count > 0 {
+                        grid.1.boxes[index].contents.push((id, count));
+                    }
                 }
             }
             Event::Empty(e) | Event::Start(e) if name.is_some() && e.name().as_ref() == b"back" => {

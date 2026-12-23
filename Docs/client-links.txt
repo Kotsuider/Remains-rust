@@ -1,0 +1,12 @@
+GUI.infoText -> Res.txt
+GUI.setWeapon -> GUI.setHolder
+GUI.setWeapon -> Weapon.avail
+Pers.getWeapLevel -> Pers.getSkLevel
+Weapon.avail -> Pers.getWeapLevel
+Weapon.unloadWeapon -> GUI.infoText
+client -> Camera.setZoom
+client -> GUI.setWeapon
+client -> Invent.plusItem
+client -> Weapon.reloadWeapon
+client -> Weapon.status
+client -> Weapon.unloadWeapon

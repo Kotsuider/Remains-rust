@@ -21,7 +21,7 @@ fn patch(data: &[u8], cases: &[u8]) -> Vec<u8> {
             changed = true;
         }
     }
-    for cls in &abc.instances {
+    for cls in &mut abc.instances {
         let Multiname::QName { namespace, name } = pool.multinames[cls.name.0 as usize - 1] else {
             continue;
         };
@@ -29,11 +29,27 @@ fn patch(data: &[u8], cases: &[u8]) -> Vec<u8> {
             continue;
         };
         let pkg = string(pool, ns);
+        // Keep the method intact but accept a file picker double in this fixture.
+        if string(pool, name) == b"MainMenu"
+            && std::str::from_utf8(cases).unwrap().contains("filePicker")
+        {
+            for field in &mut cls.traits {
+                if let Multiname::QName { name, .. } = pool.multinames[field.name.0 as usize - 1]
+                    && string(pool, name) == b"file"
+                    && let TraitKind::Slot { type_name, .. } = &mut field.kind
+                {
+                    *type_name = Index::new(0);
+                }
+            }
+        }
         if !(pkg == b"fe" || pkg.starts_with(b"fe."))
             || cls.is_interface
             || std::str::from_utf8(cases).unwrap().lines().any(|line| {
                 let owner = std::str::from_utf8(string(pool, name)).unwrap();
                 line.starts_with(&format!("{owner}.{owner}|"))
+                    || (owner == "PipPageInv" && line.starts_with("PipPage.PipPage|"))
+                    || (owner == "Script" && line.starts_with("GUI.GUI|"))
+                    || (matches!(owner, "Location" | "Tile") && line.starts_with("Land.newLoc|"))
                     || (owner == "Tile" && line.starts_with("Location.Location|"))
                     || (owner == "Bonus" && line.starts_with("Location.createHealBonus|"))
             })
@@ -103,6 +119,8 @@ fn patch(data: &[u8], cases: &[u8]) -> Vec<u8> {
                     | b"kR_t"
                     | b"kL_t"
                     | b"kD_t"
+                    | b"completeHandler"
+                    | b"checkAvail"
             )
         {
             *namespace = Index::new(public as u32 + 1);
@@ -216,6 +234,17 @@ fn read(c: &Runtime, vars: &HashMap<&str, V>, token: &str) -> R<V> {
         "keys" => c.array(vec![false.into(); 256]),
         "clipLookup" => c.instance("ClipLoader"),
         "emptyLookup" => c.instance("EmptyLoader"),
+        "+visualGUI" => timeline(c, "visualGUI")?,
+        "+visPipInv" => timeline(c, "visPipInv")?,
+        "filePicker" => c.instance("FixturePicker"),
+        "layers" => {
+            let parent = c.get(vars["me"].clone(), "visual")?;
+            let mut layers = vec![];
+            for _ in 0..6 {
+                layers.push(c.call(parent.clone(), "addChild", vec![c.instance("Sprite")])?);
+            }
+            c.array(layers)
+        }
         "lookup" => c.instance("FixtureLoader"),
         "buttons" | "square" => {
             let clip = c.instance("MovieClip");
@@ -315,12 +344,66 @@ fn read(c: &Runtime, vars: &HashMap<&str, V>, token: &str) -> R<V> {
         }
     })
 }
+// Named display children used by the original Flash timeline.
+fn timeline(c: &Runtime, class: &str) -> R<V> {
+    let root = c.instance("MovieClip");
+    let paths = match class {
+        "visualGUI" => {
+            "toptext.txt info.infoText odBar.bar odBar.bar2 odBar.maska odBar.maska2 odBar.txt sats textWeapon.weapon textWeapon.holder textWeapon.ammo celObj textItem.kolItem textMana.mana hp vItem mess.mess dial.txt inform.txt inform.but0.text imp.txt hpPet pr_bar levit_poss tharrow portCel selector fav status hpbarboss blood"
+        }
+        "visPipInv" => "pers skill item scBar butOk butDef cats info bottext nazv emptytext",
+        "visPipInvItem" => "nazv ramka back id",
+        _ => unreachable!(),
+    };
+    let mut paths: Vec<String> = paths.split_whitespace().map(str::to_owned).collect();
+    if class == "visPipInv" {
+        for index in 1..=5 {
+            paths.extend([format!("but{index}.id"), format!("but{index}.text")]);
+        }
+    }
+    for path in paths {
+        let mut parent = root.clone();
+        for field in path.split('.') {
+            let mut child = c.get(parent.clone(), field)?;
+            if matches!(child, V::U | V::Null) {
+                child = c.instance(match field {
+                    "infoText" | "weapon" | "holder" | "ammo" | "celObj" | "kolItem" | "mana"
+                    | "hp" | "txt" | "text" | "id" => "TextField",
+                    _ => "MovieClip",
+                });
+                c.set(child.clone(), "name", field.into())?;
+                c.set(parent.clone(), field, child.clone())?;
+                c.call(parent, "addChild", vec![child.clone()])?;
+            }
+            parent = child;
+        }
+    }
+    Ok(root)
+}
+
 fn run(line: &str, game: &[u8]) -> R<String> {
     let c = Runtime::new(1, |c, obj, name, args| match name {
         "load" if c.class_name(obj.clone()) == "FileReference" => {
             let bytes = fs::read("extracted/matrix/air/sample.txt").unwrap();
             c.set(obj, "loaded", (bytes.len() as u32).into())?;
             Ok(V::U)
+        }
+        "new"
+            if matches!(
+                c.class_name(obj.clone()).as_str(),
+                "visPipInv" | "visPipInvItem"
+            ) =>
+        {
+            timeline(c, &c.class_name(obj))
+        }
+        "browse" if c.class_name(obj.clone()) == "FixturePicker" => Ok(true.into()),
+        "getDefinitionByName"
+            if matches!(
+                c.text(args[0].clone()).as_str(),
+                "vistrapspikes" | "vistrapspikes2"
+            ) =>
+        {
+            Ok(c.class(&c.text(args[0].clone())))
         }
         "getDefinitionByName" => Err(remains_logic::Flow::Error("missing symbol".into())),
         "getObj" if c.class_name(obj.clone()) == "ClipLoader" => Ok(c.instance("MovieClip")),
@@ -359,6 +442,9 @@ fn run(line: &str, game: &[u8]) -> R<String> {
                     | "satsCel"
                     | "URLLoader"
                     | "lootShine"
+                    | "vistrapspikes"
+                    | "vistrapspikes2"
+                    | "Trasser"
             ) =>
         {
             Ok(c.instance(&c.class_name(obj)))
@@ -448,7 +534,14 @@ fn run(line: &str, game: &[u8]) -> R<String> {
         && owner == method
         && owner != "Part"
     {
-        vars.insert("me", c.instance(owner));
+        let receiver = c.instance(owner);
+        if owner == "PipPage" {
+            // PipPageInv supplies these fields before its super() call.
+            c.set(receiver.clone(), "itemClass", c.class("visPipInvItem"))?;
+            c.set(receiver.clone(), "isLC", true.into())?;
+            c.set(receiver.clone(), "isRC", true.into())?;
+        }
+        vars.insert("me", receiver);
     }
     let event = args.first().cloned();
     let result = c.call(
@@ -493,22 +586,32 @@ fn main() {
     let cases = fs::read_to_string(&args[1]).unwrap();
     let game = fs::read(&args[2]).unwrap();
     if args.len() == 4 {
-        let probe = transform(&fs::read(&args[3]).unwrap(), |data| {
-            patch(data, cases.as_bytes())
-        });
-        let original = bodies(&game, &cases);
-        for (key, code) in bodies(&probe, &cases) {
-            assert!(original[&key] == code, "changed method body {key}");
+        let base = fs::read(&args[3]).unwrap();
+        let dir = std::path::Path::new(&args[1]).parent().unwrap().join("air");
+        let mut verified = 0;
+        // GUI, PipPage and Weapon also serve as bare receivers (or base classes).
+        let split = cases.lines().any(|line| line.starts_with("GUI.GUI|"));
+        let mut groups = [String::new(), String::new()];
+        for line in cases.lines() {
+            let (class, method) = line.split('|').next().unwrap().split_once('.').unwrap();
+            let group = &mut groups
+                [usize::from(split && (class == method || line.starts_with("Land.newLoc|")))];
+            group.push_str(line);
+            group.push('\n');
         }
-        println!("AVM2 {}", original.len());
-        fs::write(
-            std::path::Path::new(&args[1])
-                .parent()
-                .unwrap()
-                .join("air/probe.swf"),
-            probe,
-        )
-        .unwrap();
+        for (group, file) in groups.iter().zip(["probe.swf", "constructors.swf"]) {
+            if group.is_empty() {
+                continue;
+            }
+            let probe = transform(&base, |data| patch(data, group.as_bytes()));
+            let original = bodies(&game, group);
+            for (key, code) in bodies(&probe, group) {
+                assert!(original[&key] == code, "changed method body {key}");
+            }
+            verified += original.len();
+            fs::write(dir.join(file), probe).unwrap();
+        }
+        println!("AVM2 {verified}");
     }
     for line in cases.lines() {
         let key = line.split('|').next().unwrap();

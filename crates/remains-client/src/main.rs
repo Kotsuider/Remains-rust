@@ -3,6 +3,8 @@ mod animation;
 mod camera;
 mod graphics;
 mod hud;
+mod inventory;
+mod session;
 
 use graphics::Graphics;
 use remains_sim::{Clock, Feel, HZ, Input, Point, World};
@@ -101,7 +103,7 @@ struct Scenario {
     start: Point,
 }
 
-const SCENARIOS: [Scenario; 9] = [
+const SCENARIOS: [Scenario; 10] = [
     Scenario {
         name: remains_import::ROOM,
         label: "F1 / TUTORIAL",
@@ -147,6 +149,11 @@ const SCENARIOS: [Scenario; 9] = [
         label: "F11 / FLOATING BOX",
         start: Point { x: 640., y: 370. },
     },
+    Scenario {
+        name: "room_4_0",
+        label: "G / ARMORY",
+        start: Point { x: 1745., y: 610. },
+    },
 ];
 
 // A diagnostic platform above the pool, independent of room art.
@@ -161,17 +168,13 @@ fn lift(tick: u64) -> remains_sim::Shelf {
 }
 
 struct App {
-    land: remains_import::Land,
-    objects: std::collections::HashMap<remains_import::Coord, remains_sim::objects::Objects>,
+    session: session::GameSession,
     lights: std::collections::HashMap<remains_import::Coord, remains_sim::lighting::LightMap>,
     textures: remains_import::Textures,
     origins: [remains_import::Coord; SCENARIOS.len()],
-    room: remains_import::Coord,
     scenario: usize,
     display: Option<(Arc<Window>, Graphics)>,
-    world: World,
     pose: animation::Pose,
-    camera: camera::Camera,
     player: remains_import::player::Player,
     clock: Clock,
     controls: Controls,
@@ -187,16 +190,15 @@ struct App {
 
 impl App {
     fn show_room(&mut self) {
-        self.camera.enter(self.world.sample(1.));
-        let grid = &self.land[&self.room].grid;
-        let eye = self.world.eye_pos();
+        let grid = &self.session.land[&self.session.room].grid;
+        let eye = self.session.world.eye_pos();
         let light = self
             .lights
-            .entry(self.room)
+            .entry(self.session.room)
             .or_insert_with(|| remains_sim::lighting::LightMap::new(grid.1.black));
         light.reveal_instant(grid, eye.x, eye.y);
         if let Some((window, gpu)) = &self.display {
-            let (x, y) = self.room;
+            let (x, y) = self.session.room;
             let label = format!("{}   ROOM {x}-{y}", SCENARIOS[self.scenario].label);
             gpu.set_room(grid, &label, &self.textures);
             gpu.update_fog(light.pixels());
@@ -205,32 +207,42 @@ impl App {
         }
     }
 
-    fn select(&mut self, index: usize) {
-        if self.scenario == 6 {
-            self.land.get_mut(&self.origins[6]).unwrap().grid.2.pop();
+    fn select(&mut self, events: &ActiveEventLoop, index: usize) {
+        if let Err(e) = self
+            .session
+            .reset(self.origins[index], SCENARIOS[index].start)
+        {
+            self.error = Some(format!("Session reset: {e:?}"));
+            events.exit();
+            return;
         }
-        self.room = self.origins[index];
-        let grid = &mut self.land.get_mut(&self.room).unwrap().grid;
-        grid.2.clear();
-        self.objects
-            .insert(self.room, remains_sim::objects::Objects::spawn(grid));
+        let grid = &self.session.land[&self.session.room].grid;
+        self.lights.clear();
         self.lights.insert(
-            self.room,
+            self.session.room,
             remains_sim::lighting::LightMap::new(grid.1.black),
         );
         self.scenario = index;
-        let case = &SCENARIOS[index];
-        let feel = self.world.feel();
-        self.world = World::with_stats(case.start, self.world.stats());
-        self.world.set_feel(feel);
-        self.world.pers_mut().able_fly = index == 7;
+        self.session.world.pers_mut().able_fly = index == 7;
         if index == 6 {
-            self.land.get_mut(&self.room).unwrap().grid.2.push(lift(0));
+            self.session
+                .land
+                .get_mut(&self.session.room)
+                .unwrap()
+                .grid
+                .2
+                .push(lift(0));
         }
         self.pose = Default::default();
         self.clock = Clock::default();
         self.reset_time();
         self.show_room();
+    }
+
+    fn interact(&mut self, events: &ActiveEventLoop, key: KeyCode) {
+        if let Err(e) = self.session.action(key) {
+            self.fail(events, format!("Inventory {key:?}: {e:?}"));
+        }
     }
 
     fn running(&self) -> bool {
@@ -254,29 +266,50 @@ impl App {
         let running = self.running();
         if running {
             for _ in 0..self.clock.advance(now - self.last) {
+                if self.smoke && self.scenario == 9 {
+                    let action = match self.session.world.ticks {
+                        6 | 9 => Some(KeyCode::KeyF),
+                        12 | 23 => Some(KeyCode::KeyL),
+                        17 => Some(KeyCode::KeyU),
+                        10 => Some(KeyCode::Tab),
+                        _ => None,
+                    };
+                    if let Some(key) = action {
+                        self.interact(events, key);
+                    }
+                    if matches!(self.session.world.ticks, 12 | 17)
+                        && !self.session.smoke_ok(self.session.world.ticks == 17)
+                    {
+                        self.fail(
+                            events,
+                            format!("Ammo transfer check failed: {:?}", self.session.panel()),
+                        );
+                        return;
+                    }
+                }
                 let input = if self.smoke {
                     match self.scenario {
                         7 => Input {
-                            jump: self.world.ticks == 2,
-                            up: self.world.ticks >= 3 && self.world.ticks < 17,
+                            jump: self.session.world.ticks == 2,
+                            up: self.session.world.ticks >= 3 && self.session.world.ticks < 17,
                             ..Default::default()
                         },
-                        4 | 5 if self.world.ticks >= 10 => Input {
+                        4 | 5 if self.session.world.ticks >= 10 => Input {
                             horizontal: 1,
                             up: true,
                             jump: self.scenario == 5,
                             ..Default::default()
                         },
-                        0 if self.world.ticks >= 30 => Input {
+                        0 if self.session.world.ticks >= 30 => Input {
                             horizontal: -1,
                             ..Default::default()
                         },
-                        1 if self.world.ticks >= 8 => Input {
+                        1 if self.session.world.ticks >= 8 => Input {
                             up: true,
                             horizontal: 1,
                             ..Default::default()
                         },
-                        3 if self.world.ticks >= 10 => Input {
+                        3 if self.session.world.ticks >= 10 => Input {
                             up: true,
                             ..Default::default()
                         },
@@ -286,35 +319,36 @@ impl App {
                     self.controls.consume()
                 };
                 if input.reset {
-                    self.select(self.scenario);
+                    self.select(events, self.scenario);
                     break;
                 }
                 if self.scenario == 6 {
                     *self
+                        .session
                         .land
                         .get_mut(&self.origins[6])
                         .unwrap()
                         .grid
                         .2
                         .last_mut()
-                        .unwrap() = lift(self.world.ticks + 1);
+                        .unwrap() = lift(self.session.world.ticks + 1);
                 }
-                let from = self.room;
-                let changed = self.world.tick_land(&self.land, &mut self.room, input);
-                self.world.step_objects(
-                    &mut self.land.get_mut(&from).unwrap().grid,
-                    self.objects.get_mut(&from).unwrap(),
-                );
+                let changed = match self.session.tick(input) {
+                    Ok(changed) => changed,
+                    Err(e) => {
+                        self.fail(events, format!("Session tick: {e:?}"));
+                        return;
+                    }
+                };
                 if changed {
                     self.show_room();
                 } else {
-                    self.pose.tick(&self.world);
-                    self.camera.tick(self.world.sample(1.));
-                    let eye = self.world.eye_pos();
-                    let grid = &self.land[&self.room].grid;
+                    self.pose.tick(&self.session.world);
+                    let eye = self.session.world.eye_pos();
+                    let grid = &self.session.land[&self.session.room].grid;
                     let light = self
                         .lights
-                        .entry(self.room)
+                        .entry(self.session.room)
                         .or_insert_with(|| remains_sim::lighting::LightMap::new(grid.1.black));
                     light.step_fade();
                     light.cast(grid, eye.x, eye.y);
@@ -326,17 +360,18 @@ impl App {
         let Some((window, gpu)) = &mut self.display else {
             return;
         };
-        let t = (self.world.ticks as f64 + alpha) / HZ as f64;
+        let t = (self.session.world.ticks as f64 + alpha) / HZ as f64;
+        gpu.update_panel(self.session.panel());
         gpu.set_pose(&self.player, self.pose);
-        gpu.update_objects(&self.objects[&self.room], alpha);
-        if let Some(light) = self.lights.get_mut(&self.room)
+        gpu.update_objects(&self.session.objects[&self.session.room], alpha);
+        if let Some(light) = self.lights.get_mut(&self.session.room)
             && light.take_dirty()
         {
             gpu.update_fog(light.pixels());
         }
-        let platform = if self.scenario == 6 && self.room == self.origins[6] {
-            let from = lift(self.world.ticks.saturating_sub(1));
-            let to = lift(self.world.ticks);
+        let platform = if self.scenario == 6 && self.session.room == self.origins[6] {
+            let from = lift(self.session.world.ticks.saturating_sub(1));
+            let to = lift(self.session.world.ticks);
             [
                 (from.left + alpha * (to.left - from.left)) as f32,
                 (from.top + alpha * (to.top - from.top)) as f32,
@@ -347,11 +382,11 @@ impl App {
             [0.; 4]
         };
         match gpu.draw(
-            self.world.sample(alpha),
-            self.world.height() as f32,
+            self.session.world.sample(alpha),
+            self.session.world.height() as f32,
             t as f32,
             !running,
-            (&self.camera, alpha),
+            (&self.session.camera, alpha),
             platform,
         ) {
             Ok(true) => self.frames += 1,
@@ -366,7 +401,7 @@ impl App {
         }
         let elapsed = now - self.stats;
         if self.smoke
-            && self.world.ticks
+            && self.session.world.ticks
                 >= if self.scenario == 5 {
                     62
                 } else if self.scenario == 0 {
@@ -377,7 +412,7 @@ impl App {
             && self.frames >= 2
         {
             use remains_sim::{Support, Water};
-            let point = self.world.sample(1.);
+            let point = self.session.world.sample(1.);
             use remains_import::player::Clip;
             let expected = [
                 Clip::Trot,
@@ -389,44 +424,50 @@ impl App {
                 Clip::Stay,
                 Clip::Jump,
                 Clip::Stay,
+                Clip::Stay,
             ][self.scenario];
             let ok = self.pose.clip == expected
                 && match self.scenario {
                     0 => {
-                        self.room == (0, 0)
-                            && self.world.support() == Support::Solid
+                        self.session.room == (0, 0)
+                            && self.session.world.support() == Support::Solid
                             && point.x > 1700.
                     }
                     1 => {
-                        self.world.support() == Support::Slope
+                        self.session.world.support() == Support::Slope
                             && (point.x + point.y - 1520.).abs() < 1e-6
                     }
-                    2 => self.world.water() == Water::Swimming,
-                    3 => self.world.support() == Support::Ladder && point.x == 1415.,
-                    4 => self.world.height() == 35. && point.y == 720. && point.x > 660.,
+                    2 => self.session.world.water() == Water::Swimming,
+                    3 => self.session.world.support() == Support::Ladder && point.x == 1415.,
+                    4 => self.session.world.height() == 35. && point.y == 720. && point.x > 660.,
                     5 => {
-                        self.world.water() == Water::Dry
-                            && self.world.support() == Support::Solid
+                        self.session.world.water() == Water::Dry
+                            && self.session.world.support() == Support::Solid
                             && point.x > 720.
                             && point.y == 400.
                     }
                     6 => {
-                        self.world.support() == Support::Shelf
+                        self.session.world.support() == Support::Shelf
                             && point.x > 540.
-                            && (point.y - lift(self.world.ticks).top).abs() < 1e-6
+                            && (point.y - lift(self.session.world.ticks).top).abs() < 1e-6
                     }
-                    7 => self.world.flying() && point.y < 585.,
-                    8 => self.world.support() == Support::Shelf && point.y > 410. && point.y < 435.,
+                    7 => self.session.world.flying() && point.y < 585.,
+                    9 => self.session.smoke_ok(false),
+                    8 => {
+                        self.session.world.support() == Support::Shelf
+                            && point.y > 410.
+                            && point.y < 435.
+                    }
                     _ => false,
                 };
             let report = format!(
                 "{} / {}: {:?} {:?}, {:?}, {point:?}, {} ticks, {} frames, {}",
                 SCENARIOS[self.scenario].label,
-                self.land[&self.room].name,
-                self.world.support(),
-                self.world.water(),
+                self.session.land[&self.session.room].name,
+                self.session.world.support(),
+                self.session.world.water(),
                 self.pose,
-                self.world.ticks,
+                self.session.world.ticks,
                 self.frames,
                 gpu.adapter
             );
@@ -436,7 +477,7 @@ impl App {
             }
             eprintln!("OK {report}");
             if self.scenario + 1 < SCENARIOS.len() {
-                self.select(self.scenario + 1);
+                self.select(events, self.scenario + 1);
             } else {
                 events.exit();
             }
@@ -444,7 +485,7 @@ impl App {
         }
         if !self.smoke && (elapsed >= Duration::from_secs(1) || !running) {
             let fps = self.frames as f64 / elapsed.as_secs_f64().max(0.001);
-            let mode = if self.world.feel() == Feel::RESPONSIVE {
+            let mode = if self.session.world.feel() == Feel::RESPONSIVE {
                 "RESP"
             } else {
                 "CLASSIC"
@@ -452,10 +493,10 @@ impl App {
             let rtx = if gpu.rtx { "   /   RTX" } else { "" };
             window.set_title(&format!(
                 "Remains Rust   /   {}   /   {:?} · {:?}   /   {mode}{rtx}   /   {fps:.0} FPS   /   tick {}   /   {}",
-                self.land[&self.room].name,
-                self.world.support(),
-                self.world.water(),
-                self.world.ticks,
+                self.session.land[&self.session.room].name,
+                self.session.world.support(),
+                self.session.world.water(),
+                self.session.world.ticks,
                 gpu.adapter
             ));
             self.frames = 0;
@@ -480,10 +521,14 @@ impl ApplicationHandler for App {
         };
         match pollster::block_on(Graphics::new(
             window.clone(),
-            &self.land[&self.room].grid,
+            &self.session.land[&self.session.room].grid,
             SCENARIOS[self.scenario].label,
         )) {
             Ok(gpu) => {
+                let size = window.inner_size();
+                if let Err(e) = self.session.resize(size.width, size.height) {
+                    return self.fail(events, format!("Camera: {e:?}"));
+                }
                 self.display = Some((window, gpu));
                 self.show_room();
                 self.reset_time();
@@ -509,6 +554,9 @@ impl ApplicationHandler for App {
                 }
             }
             WindowEvent::Resized(size) => {
+                if let Err(e) = self.session.resize(size.width, size.height) {
+                    return self.fail(events, format!("Camera: {e:?}"));
+                }
                 let minimized = size.width == 0 || size.height == 0;
                 if minimized != self.minimized {
                     self.minimized = minimized;
@@ -533,6 +581,18 @@ impl ApplicationHandler for App {
                 ..
             } => match key {
                 KeyCode::Escape if state.is_pressed() => events.exit(),
+                KeyCode::KeyG if state.is_pressed() && !self.smoke => self.select(events, 9),
+                KeyCode::KeyF
+                | KeyCode::KeyL
+                | KeyCode::KeyU
+                | KeyCode::KeyQ
+                | KeyCode::Tab
+                | KeyCode::PageUp
+                | KeyCode::PageDown
+                    if state.is_pressed() && self.running() && !self.smoke =>
+                {
+                    self.interact(events, key)
+                }
                 KeyCode::F1
                 | KeyCode::F2
                 | KeyCode::F3
@@ -544,20 +604,25 @@ impl ApplicationHandler for App {
                 | KeyCode::F11
                     if state.is_pressed() && !self.smoke =>
                 {
-                    self.select(match key {
-                        KeyCode::F1 => 0,
-                        KeyCode::F2 => 1,
-                        KeyCode::F3 => 2,
-                        KeyCode::F4 => 3,
-                        KeyCode::F7 => 4,
-                        KeyCode::F8 => 5,
-                        KeyCode::F9 => 6,
-                        KeyCode::F10 => 7,
-                        _ => 8,
-                    });
+                    self.select(
+                        events,
+                        match key {
+                            KeyCode::F1 => 0,
+                            KeyCode::F2 => 1,
+                            KeyCode::F3 => 2,
+                            KeyCode::F4 => 3,
+                            KeyCode::F7 => 4,
+                            KeyCode::F8 => 5,
+                            KeyCode::F9 => 6,
+                            KeyCode::F10 => 7,
+                            _ => 8,
+                        },
+                    );
                 }
                 KeyCode::F6 if state.is_pressed() && !self.smoke => {
-                    self.camera.cycle();
+                    if let Err(e) = self.session.cycle_zoom() {
+                        return self.fail(events, format!("Camera: {e:?}"));
+                    }
                     if let Some((window, _)) = &self.display {
                         window.request_redraw();
                     }
@@ -575,12 +640,12 @@ impl ApplicationHandler for App {
                     }
                 }
                 KeyCode::F12 if state.is_pressed() && !self.smoke => {
-                    let next = if self.world.feel() == Feel::RESPONSIVE {
+                    let next = if self.session.world.feel() == Feel::RESPONSIVE {
                         Feel::CLASSIC
                     } else {
                         Feel::RESPONSIVE
                     };
-                    self.world.set_feel(next);
+                    self.session.world.set_feel(next);
                     if let Some((window, _)) = &self.display {
                         window.request_redraw();
                     }
@@ -620,7 +685,7 @@ fn run(smoke: bool) -> Result<(), String> {
             return Err(format!("Неизвестный аргумент {arg:?}"));
         }
     }
-    let (mut land, materials) = remains_import::load_land(&root).map_err(|e| {
+    let (land, materials) = remains_import::load_land(&root).map_err(|e| {
         format!(
             "{}\n{e}\nПоместите RemainsRust.exe рядом с Remains.exe и проверьте файлы игры.",
             root.display()
@@ -655,27 +720,21 @@ fn run(smoke: bool) -> Result<(), String> {
     if land.values().any(|room| room.grid.1.boxes.len() > 32) {
         return Err("Room exceeds the 32 object atlas limit".into());
     }
-    let objects = land
-        .iter_mut()
-        .map(|(&key, room)| (key, remains_sim::objects::Objects::spawn(&mut room.grid)))
-        .collect();
     let mut world = World::with_stats(SCENARIOS[0].start, materials.player_stats);
     if !smoke {
         world.set_feel(Feel::RESPONSIVE);
     }
     let mut app = App {
-        objects,
+        session: session::GameSession::new(world, origins[0], land, materials)
+            .map_err(|e| format!("Session: {e:?}"))?,
         lights: std::collections::HashMap::new(),
-        land,
         textures,
         player,
         pose: Default::default(),
-        camera: Default::default(),
-        room: origins[0],
+
         origins,
         scenario: 0,
         display: None,
-        world,
         clock: Clock::default(),
         controls: Controls::default(),
         last: Instant::now(),
@@ -693,7 +752,7 @@ fn run(smoke: bool) -> Result<(), String> {
     }
     if smoke
         && (app.scenario + 1 != SCENARIOS.len()
-            || app.world.ticks < u64::from(HZ)
+            || app.session.world.ticks < u64::from(HZ)
             || app.frames < 2)
     {
         return Err("Проверка прервана".into());

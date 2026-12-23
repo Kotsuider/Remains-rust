@@ -1,0 +1,102 @@
+MainMenu.funAbout|~mm;r=@Res;r.d=<all><gui id="usedmusic"><info>abc</info></gui></all>|null|me.mm.dialAbout.visible
+MainMenu.funLoadFile|me.file=filePicker|null|me.ffil.length,me.ffil.0.extension
+MainMenu.mainMenuOff|~mm;me.main=+MovieClip;me.file=+FileReference;me.world=+World;me.world.vwait=+MovieClip;me.world.vwait.progres=+MovieClip;me.active=true||me.active,me.world.vwait.visible
+World.exitLand|W=@World;W.w=me;me.gg=+UnitPlayer;me.gg.ctr=+Ctr;me.pip=+PipBuck|true|me.t_exit,me.pip.noAct
+World.setLoadScreen|~vwait;me.vgui=+MovieClip;me.vfon=+MovieClip;me.visual=+Sprite;me.vscene=+MovieClip|3|me.loadScreen,me.catPause,me.clickReq,me.vwait.story.txt.htmlText
+World.showError|me.errorShow=false|null|me.errorShowOpt
+Emitter.emit|me.arr=[]|'test,+Location,2,2|ret
+Grafon.drawAllObjs|me.visual=+Sprite;me.visObjs=layers;me.loc=+Location;me.loc.gg=+UnitPlayer;me.loc.gg.disabled=true;me.loc.signposts=[]||me.visual.numChildren,me.visObjs.3
+Appear.buttonCancel|me.vis=+flash.display.MovieClip;me.vis.slRed=+flash.display.MovieClip;me.vis.slGreen=+flash.display.MovieClip;me.vis.slBlue=+flash.display.MovieClip;me.vis.nRed=+flash.display.MovieClip;me.vis.nBlue=+flash.display.MovieClip;me.vis.nGreen=+flash.display.MovieClip;me.col=+fl.motion.Color;me.col.redOffset=0;a=@Appear;a.trFur=+ColorTransform;me.clist=[];me.clist.0='Fur;me.cFur=123;me.vis.colorFur=+MovieClip;me.vis.pers=+MovieClip;data={};data.cFur=321;data.fEye=2;data.fHair=3;me.temp=data;me.vis.checkHair1=+MovieClip|null|me.cFur,a.fHair
+Appear.buttonDef|me.vis=+flash.display.MovieClip;me.vis.slRed=+flash.display.MovieClip;me.vis.slGreen=+flash.display.MovieClip;me.vis.slBlue=+flash.display.MovieClip;me.vis.nRed=+flash.display.MovieClip;me.vis.nBlue=+flash.display.MovieClip;me.vis.nGreen=+flash.display.MovieClip;me.col=+fl.motion.Color;me.col.redOffset=0;a=@Appear;a.trFur=+ColorTransform;me.clist=[];me.clist.0='Fur;me.cFur=123;me.vis.colorFur=+MovieClip;me.vis.pers=+MovieClip;data={};data.cFur=321;data.fEye=2;data.fHair=3;me.def=data;me.vis.checkHair1=+MovieClip|null|me.cFur,a.fHair
+Appear.detach|me.vis=+MovieClip;me.vis.butOk=+MovieClip||me.funOk,me.funCancel,me.saved
+Appear.save|me.clist=[];me.clist.0='Fur;me.cFur=123||ret.cFur
+Appear.setLang|~vis||me.vis.butOk.text.text
+Camera.setZoom|$W;me.w=w;me.screenX=800;me.screenY=600;me.maxsx=1600;me.maxsy=1000;w.visual=+Sprite;w.vscene=+MovieClip;w.sats=+Sats;w.sats.vis=+MovieClip;w.grafon=+Grafon;w.grafon.ramT=+MovieClip;w.grafon.ramB=+MovieClip;w.grafon.ramL=+MovieClip;w.grafon.ramR=+MovieClip|1|me.isZoom,me.scaleV,me.maxvx,me.maxvy
+GUI.GUI|r=@Res;r.d=<all/>|+visualGUI|me.vis.mouseEnabled,me.info.multiline,me.vis.portCel.visible
+GUI.setAll|$W;w.gui=me;w.invent=+Invent;w.invent.cItem=-1;w.sats=+Sats;me.gg=+UnitPlayer;me.gg.hp=25;me.gg.maxhp=50;me.gg.pers=+Pers;me.gg.pers.xpNext=10;me.gg.pers.inMaxMana=100;me.active=false;me.vis=+MovieClip;me.vis.hpBar=+MovieClip;me.vis.hpBar.hp=+MovieClip;me.vis.hpBar.healhp=+MovieClip;me.vis.hpBar.drad=+MovieClip;me.vis.hpBar.rad=+MovieClip;me.vis.manaBar=+MovieClip;me.vis.manaBar.mana=+MovieClip;me.vis.odBar=+MovieClip;me.vis.odBar.bar=+MovieClip;me.vis.odBar.bar2=+MovieClip;me.vis.xpBar=+MovieClip;me.vis.xpBar.xp=+MovieClip;me.vis.textMana=+MovieClip;me.vis.textItem=+MovieClip;me.mana=+TextField;me.ammo=+TextField;me.weapon=+TextField;me.holder=+TextField;me.item=+TextField;me.vitem=+MovieClip;me.pet=+MovieClip;me.hp=+TextField||me.hp.text,me.pet.visible,me.vitem.visible
+GUI.setCelObj|me.levit_poss=+MovieClip;me.gg=+UnitPlayer;$W;w.loc=+Location;w.sysCur=true;w.pip=+PipBuck;me.vis=+MovieClip;me.celobj=+TextField;me.pr_bar=+MovieClip;me.vis.portCel=+MovieClip||me.celobj.visible
+GUI.showSelector|me.vis=+MovieClip;me.vis.selector=+MovieClip;me.vis.selector.visible=true;me.arr=[];me.wSelN=0|1|me.t_sel,me.wSelN
+PipBuck.pageClick|$W;w.ctr=+Ctr;w.ctr.setkeyOn=true;me.page=3|null|me.page
+PipBuck.supply|~vis;me.currentPage=+PipPage;me.currentPage.vis=+MovieClip||me.vis.pipError.visible,me.currentPage.vis.visible
+PipBuck.updateLang|~vis;me.vis.toptext=+MovieClip;me.vis.butHelp=+MovieClip;me.vis.butMass=+MovieClip;me.vishelp=+MovieClip;me.pages=[];p=+PipPage;me.currentPage=p;p.pip=me;p.vis=+visPipInv;p.statHead=+MovieClip;p.statHead.id=+MovieClip;p.statArr=[];p.maxrows=5||p.vis.visible,me.reqKey
+PipPage.PipPage|p=+PipBuck;p.vis=+MovieClip;r=@Res;r.d=<all/>|p,'test|me.pp,me.vis.x,me.vis.y,me.vis.visible,me.statArr.length
+PipPage.craftInfo|d=@AllData;d.d=<all><item id="test"/></all>|'test|ret.length
+PipPage.effStr|d=@AllData;d.d=<all/>|'test,'test|ret
+PipPage.factor|$W;w.pers=+Pers;w.pers.factor=[]|'test|ret
+PipPage.infoQuest|$W;w.game=+Game;w.game.quests=[]|'test|ret
+PipPage.updateLang|me.vis=+visPipInv;me.pp='abc||me.vis.but1.text.text
+PipPageInfo.itemClick|me.pip=+PipBuck;me.page2=1|null|me.page2
+PipPageInfo.setStatItem|v=+MovieClip;v.id=+MovieClip;v.kol=+MovieClip;v.mq=+MovieClip;v.nazv=+MovieClip;v.ramka=+MovieClip;o={};o.id='test;o.nazv='abc;me.page2=0|v,o|v.id.text,v.id.visible
+PipPageInfo.setSubPages|$W;w.game=+Game;me.pip=+PipBuck;me.pip.vis=+MovieClip;me.pip.vis.toptext=+MovieClip;me.pip.vis.butHelp=+MovieClip;me.vis=+MovieClip;me.vis.bottext=+MovieClip;me.vis.butOk=+MovieClip;me.vis.ico=+MovieClip;me.vis.nazv=+TextField;me.vis.info=+MovieClip;me.statHead=+MovieClip;me.visMap=+MovieClip;me.visWMap=+MovieClip;me.page2=0||me.targetLand,me.vis.nazv.width
+PipPageInv.buttonOk|me.vis=+MovieClip;me.vis.butOk=+MovieClip;me.vis.butOk.text=+MovieClip|'test|me.vis.butOk.visible,me.actCurrent
+PipPageInv.setStatItem|$W;w.gg=+UnitPlayer;me.inv=+Invent;me.inv.favIds=[];v=+MovieClip;v.ammo=+MovieClip;v.ammotip=+MovieClip;v.cat=+MovieClip;v.fav=+MovieClip;v.hp=+MovieClip;v.id=+MovieClip;v.mass=+MovieClip;v.nazv=+MovieClip;v.ramka=+MovieClip;v.rid=+MovieClip;v.trol=+MovieClip;o={};o.id='test;o.nazv='abc;o.variant=3;me.page2=1|v,o|v.id.text,v.id.visible,v.rid.text
+PipPageMed.showBottext|me.plata=+Item;me.plata.kol=23;me.pip=+PipBuck;me.vis=+MovieClip;me.vis.bottext=+MovieClip||me.vis.bottext.htmlText
+PipPageMed.statInfo|trigger=+MovieClip;trigger.id=+MovieClip;trigger.id.text=';me.vis=+MovieClip;me.vis.info=+MovieClip;me.vis.nazv=+MovieClip||me.vis.nazv.text,me.vis.info.htmlText
+PipPageOpt.completeHandler|$W;w.gui=+GUI;w.gui.info=+TextField;w.gui.kolStr=0;w.gui.prevInfoText='other|null|w.gui.t_info
+PipPageOpt.saveObj||null,2|ret.id,ret.gg,ret.date
+PipPageOpt.setStatItem|v=+MovieClip;v.check=+MovieClip;v.ggName=+MovieClip;v.id=+MovieClip;v.key1=+MovieClip;v.key2=+MovieClip;v.land=+MovieClip;v.nazv=+MovieClip;v.numb=+MovieClip;v.ramka=+MovieClip;v.scr=+MovieClip;o={};o.id='test;o.nazv='abc;me.page2=0|v,o|v.id.text,v.id.visible
+PipPageOpt.showSaveInfo|v=+MovieClip;v.info=+MovieClip;v.pers=+MovieClip;v.nazv=+MovieClip|null,v|v.info.htmlText,v.pers.visible
+PipPageOpt.showSetKey|$W;w.ctr=+Ctr;me.pip=+PipBuck;me.pip.vissetkey=+MovieClip;me.pip.vissetkey.txt=+MovieClip||me.pip.vissetkey.visible,w.ctr.setkeyOn
+PipPageStat.selSkill|me.pers=+Pers;me.skills=[];me.skills.test={};me.skills.test.lvl=1;me.maxSkLvl=10;me.skillPoint=2;me.vis=+MovieClip;me.vis.butOk=+MovieClip|'test|me.skills.test.lvl,me.skillPoint
+PipPageStat.setStatItem|v=+MovieClip;v.cat=+MovieClip;v.hpbar=+MovieClip;v.id=+MovieClip;v.nazv=+MovieClip;v.numb=+MovieClip;v.progress=+MovieClip;o={};o.id='test;o.nazv='abc;me.page2=0|v,o|v.id.text,v.id.visible
+PipPageStat.showBottext|me.vis=+MovieClip;me.vis.bottext=+MovieClip;me.page2=0||me.vis.bottext.text
+PipPageVend.selBuy|me.selall=true;me.vis=+MovieClip;me.vis.butOk=+MovieClip;me.vis.butOk.text=+MovieClip|null|me.selall
+PipPageVend.setStatItem|v=+MovieClip;v.cat=+MovieClip;v.hp=+MovieClip;v.id=+MovieClip;v.kol=+MovieClip;v.lvl=+MovieClip;v.nazv=+MovieClip;v.ns=+MovieClip;v.price=+MovieClip;v.rid=+MovieClip;v.trol=+MovieClip;o={};o.id='test;o.nazv='abc;me.page2=0|v,o|v.id.text,v.id.visible
+PipPageVend.showBottext|me.vis=+MovieClip;me.vis.bottext=+MovieClip;me.page2=3;me.inv=+Invent;me.inv.money=+Item;me.inv.money.kol=56||me.vis.bottext.htmlText
+PipPageWork.setSubPages|me.pip=+PipBuck;me.vis=+visPipInv;me.vis.ico=+MovieClip;me.statHead=+MovieClip;me.statHead.cat=+MovieClip;me.statHead.rid=+MovieClip;me.statHead.mass=+MovieClip;me.page2=0||me.vis.but1.visible,me.statHead.cat.visible
+PipPageWork.showBottext|me.inv=+Invent;me.inv.items=[];me.vis=+MovieClip;me.vis.bottext=+MovieClip|2|me.vis.bottext.htmlText
+Sats.getUnits|$W;w.loc=+Location;w.loc.units=[];me.units=[]||me.units.length
+Sats.setCel|$W;w.gui=+GUI;w.gui.info=+TextField;me.weapon=+Weapon;me.weapon.satsCons=10;me.weapon.consMult=1;me.gg=+UnitPlayer;me.gg.pers=+Pers;me.gg.pers.satsMult=1;me.odv=5;me.skillConf=1||me.odv,w.gui.t_info
+Sats.step2|$W;w.gui=+GUI;w.gui.gg=+UnitPlayer;w.gui.vis=+MovieClip;w.gui.vis.odBar=+MovieClip;w.gui.vis.odBar.bar=+MovieClip;w.gui.vis.odBar.bar2=+MovieClip;w.sats=me;me.gg=+UnitPlayer;me.gg.pers=+Pers;me.gg.pers.maxOd=50;me.od=20;me.odd=2;me.que=[]||me.od,me.odv
+Sats.trass|me.weapon=+Weapon;me.weapon.noTrass=true||ret
+Land.newLoc|$W;w.game=+Game;me.gg=+UnitPlayer;me.act=+LandAct;me.act.biom=1;r=+Room;r.xml=<room><a>_</a><a>_</a><a>_</a><a>_</a><a>_</a><a>_</a><a>_</a><a>_</a><a>_</a><a>_</a><a>_</a><a>_</a><a>_</a><a>_</a><a>_</a><a>_</a><a>_</a><a>_</a><a>_</a><a>_</a><a>_</a><a>_</a><a>_</a><a>_</a><a>_</a></room>|r,3,4,2|ret.id,ret.landX,ret.landY,ret.landZ
+Probation.Probation||<x id="trial"/>,room|me.id,me.loc,me.nazv
+Trap.Trap|d=@AllData;d.d=<all><obj id="spikes" sX="30" sY="40" bind="0"/></all>|room,'spikes,40,60|me.id,me.X1,me.X2
+Interact.setDoor|me.owner=+Box;me.owner.tiles=[];me.owner.loc=+Location;me.open=true||me.owner.loc.isRelight,me.owner.loc.isRebuild
+Item.Item||'test,'abc^2,5,0,<item/>|me.id,me.tip,me.kol,me.variant
+Item.checkAuto|$W;w.invent=+Invent;me.tip='test||ret
+Armor.Armor|d=@AllData;d.d=<all><armor id="test" tip="2" hp="80"><upd/></armor></all>|'test|me.id,me.lvl,me.tip,me.hp,me.idComp
+Armor.upgrade|me.lvl=0;me.maxlvl=2;me.resist=[];me.xml=<armor><upd/><upd/></armor>||me.lvl,me.resist.0
+Invent.favItem|me.fav=[];me.favIds=[]|'test,2|me.fav.2,me.favIds.test
+Invent.nextItem|$W;w.invent=me;me.cItem=-1;me.cItemMax=2;me.items=[];me.itemsId=[];me.itemsId.0='a;me.itemsId.1='b;me.items.a=+Item;me.items.a.kol=0;me.items.b=+Item;me.items.b.kol=2;w.gui=+GUI;w.gui.vitem=+MovieClip;w.gui.item=+TextField;w.gui.pet=+MovieClip;w.gui.vis=+MovieClip;w.gui.vis.textItem=+MovieClip;w.gui.vis.textMana=+MovieClip||me.cItem
+Invent.repWeapon|$W;w.gui=+GUI;w.gui.info=+TextField;v=+Weapon;v.tip=1;v.rep_eff=1;v.hp=10;v.maxhp=10|v|w.gui.t_info
+Invent.repairWeapon|me.gg=+UnitPlayer;me.gg.pers=+Pers;me.gg.pers.repairMult=2;me.weapons=[];v=+Weapon;me.weapons.test=v;v.hp=10;v.maxhp=20|'test,2|v.hp
+Invent.retMass|me.gg=+UnitPlayer;me.gg.pers=+Pers;me.gg.pers.maxm2=55;me.mass=[];me.mass.2=26|2|ret
+Pers.addSkill|$W;w.gui=+GUI;w.gui.info=+TextField;me.skills=[];me.skills.test=1|'test,2|me.skills.test
+Pers.trauma|$W;w.gui=+GUI;w.gui.info=+TextField;w.gui.kolStr=0;w.gui.prevInfoText='other|4,3|w.gui.t_info,w.gui.kolStr
+Unit.expl|e=@Emitter;e.arr=[];e.arr.blood=+Emitter;me.blood=1||me.bloodEmit
+Unit.heal|$W;w.showHit=0;me.hp=90;me.maxhp=100|15|me.hp
+Unit.setNull|me.sost=1;me.effects=[];me.stun=8;me.cut=3;me.maxhp=120;me.hp=20|true|me.hp,me.stun,me.cut,me.poison
+UnitAIRobot.alarma|me.sost=1;me.aiState=0;me.loc=+Location;me.loc.land=+Land;me.oduplenie=9|25,30|me.aiState,me.celX,me.celY
+UnitAlicorn.alarma|me.sost=1;me.aiState=0;me.loc=+Location;me.loc.land=+Land;me.oduplenie=9|25,30|me.aiState,me.celX,me.celY
+UnitAlicorn.budilo|$P;me.loc=+Location;me.loc.units=[]||me.celX,me.celY
+UnitAlicorn.getXmlParam|d=@AllData;d.d=<all><unit id="ant"/><unit id="alicorn"/><unit id="bloat"/><unit id="hellhound"/><unit id="zombie"/><unit id="test" fraction="3" xp="14"><phis sX="29" sY="70"/></unit></all>;me.id='test;me.inter=+Interact;me.vulner=[]||me.fraction,me.xp,me.stayX
+UnitAnt.getXmlParam|d=@AllData;d.d=<all><unit id="ant"/><unit id="alicorn"/><unit id="bloat"/><unit id="hellhound"/><unit id="zombie"/><unit id="test" fraction="3" xp="14"><phis sX="29" sY="70"/></unit></all>;me.id='test;me.inter=+Interact;me.vulner=[]||me.fraction,me.xp,me.stayX
+UnitBloat.getXmlParam|d=@AllData;d.d=<all><unit id="ant"/><unit id="alicorn"/><unit id="bloat"/><unit id="hellhound"/><unit id="zombie"/><unit id="test" fraction="3" xp="14"><phis sX="29" sY="70"/></unit></all>;me.id='test;me.inter=+Interact;me.vulner=[]||me.fraction,me.xp,me.stayX
+UnitDamager.getXmlParam|d=@AllData;d.d=<all><unit id="ant"/><unit id="alicorn"/><unit id="bloat"/><unit id="hellhound"/><unit id="zombie"/><unit id="test" fraction="3" xp="14"><phis sX="29" sY="70"/></unit></all>;me.id='test;me.inter=+Interact;me.vulner=[]||me.fraction,me.xp,me.stayX
+UnitDron.alarma|me.sost=1;me.aiState=0;me.loc=+Location;me.loc.land=+Land;me.oduplenie=9|25,30|me.aiState,me.celX,me.celY
+UnitHellhound.getXmlParam|d=@AllData;d.d=<all><unit id="ant"/><unit id="alicorn"/><unit id="bloat"/><unit id="hellhound"/><unit id="zombie"/><unit id="test" fraction="3" xp="14"><phis sX="29" sY="70"/></unit></all>;me.id='test;me.inter=+Interact;me.vulner=[]||me.fraction,me.xp,me.stayX
+UnitPet.heal|$W;w.gui=+GUI;w.gui.info=+TextField;w.gui.gg=+UnitPlayer;w.gui.pet=+MovieClip;w.gui.vis=+MovieClip;w.gui.vis.textItem=+MovieClip;w.gui.vis.textMana=+MovieClip;w.gui.vitem=+MovieClip;me.gg=w.gui.gg;me.gg.pers=+Pers;me.gg.pers.level=1;me.vis=+MovieClip;me.hp=40;me.maxhp=50|13,0|me.hp
+UnitPet.resurrect|$W;w.gui=+GUI;w.gui.info=+TextField;w.gui.gg=+UnitPlayer;w.gui.pet=+MovieClip;w.gui.vis=+MovieClip;w.gui.vis.textItem=+MovieClip;w.gui.vis.textMana=+MovieClip;w.gui.vitem=+MovieClip;me.gg=w.gui.gg;me.gg.pers=+Pers;me.gg.pers.level=1;me.vis=+MovieClip;me.gg.X=15;me.gg.Y=55;me.maxhp=150||me.X,me.Y,me.sost,me.oduplenie
+UnitPlayer.chSloy|me.sloy=2|2|me.sloy
+UnitPlayer.changePaintWeapon|$W;w.grafon=+Grafon;w.grafon.brTrans=+ColorTransform;me.paintWeapon=+WPaint;me.changeWeaponTime1=6|'test,2|me.work,me.t_work
+UnitPlayer.changeSpell|me.invent=+Invent;me.invent.spells=[];me.invent.spells.test=+Spell;me.invent.spells.test.id='test|'test,false|me.currentSpell.id
+UnitPlayer.heal|$W;w.gui=+GUI;w.gui.gg=me;w.gui.hp=+TextField;w.gui.vis=+MovieClip;w.gui.vis.hpBar=+MovieClip;w.gui.vis.hpBar.hp=+MovieClip;w.gui.vis.hpBar.healhp=+MovieClip;w.gui.vis.hpBar.drad=+MovieClip;w.gui.vis.hpBar.rad=+MovieClip;me.hp=60;me.maxhp=100;me.rad=10|50,0,false|me.hp,me.rad
+UnitPlayer.inLoc|l=+Location;l.units=[];l.cTransform=+ColorTransform;me.vis=+MovieClip;me.vis.svet=+MovieClip;me.effects=[]|l|me.t_nogas,me.vis.svet.visible
+UnitProtect.setHero|me.vulner=[];me.vulner.8=1;me.mHero=true;me.uniqName=true;me.maxhp=50;me.level=1|1|me.hero,me.jump_m,me.hp,me.vulner.8
+UnitRaider.alarma|me.sost=1;me.aiState=0;me.loc=+Location;me.loc.land=+Land;me.oduplenie=9|25,30|me.aiState,me.celX,me.celY
+UnitRaider.getXmlParam|d=@AllData;d.d=<all><unit id="ant"/><unit id="alicorn"/><unit id="bloat"/><unit id="hellhound"/><unit id="zombie"/><unit id="test" fraction="3" xp="14"><phis sX="29" sY="70"/></unit></all>;me.id='test;me.inter=+Interact;me.vulner=[]||me.fraction,me.xp,me.stayX
+UnitSpriteBot.alarma|$V;me.sost=1;me.aiState=0;me.loc=+Location;me.loc.land=+Land;me.oduplenie=9|25,30|me.aiState,me.celX,me.celY
+UnitTrigger.getXmlParam|d=@AllData;d.d=<all><unit id="ant"/><unit id="alicorn"/><unit id="bloat"/><unit id="hellhound"/><unit id="zombie"/><unit id="test" fraction="3" xp="14"><phis sX="29" sY="70"/></unit></all>;me.id='test;me.inter=+Interact;me.vulner=[]||me.fraction,me.xp,me.stayX
+UnitTurret.setPos|$P|51,98|me.X,me.Y
+UnitVortex.alarma|me.sost=1;me.aiState=0;me.loc=+Location;me.loc.land=+Land;me.oduplenie=9|25,30|me.aiState,me.celX,me.celY
+UnitZombie.alarma|me.sost=1;me.aiState=0;me.loc=+Location;me.loc.land=+Land;me.oduplenie=9|25,30|me.aiState,me.celX,me.celY
+UnitZombie.getXmlParam|d=@AllData;d.d=<all><unit id="ant"/><unit id="alicorn"/><unit id="bloat"/><unit id="hellhound"/><unit id="zombie"/><unit id="test" fraction="3" xp="14"><phis sX="29" sY="70"/></unit></all>;me.id='test;me.inter=+Interact;me.vulner=[]||me.fraction,me.xp,me.stayX
+UnitZombie.initBurn|me.burn=+Desintegr;me.levitPoss=true|2|me.levitPoss
+UnitZombie.setPos|$P|51,98|me.X,me.Y
+WThrow.attack|$W;me.t_auto=6;me.auto=false|false|me.t_auto,ret
+Weapon.Weapon|e=@Emitter;e.arr=[];d=@AllData;d.d=<all><weapon id="test" tip="0" lvl="5" skill="2" cat="1"><char dam="8"/></weapon></all>|+Unit,'test|me.id,me.auto,me.lvl,me.skill
+Weapon.checkAvail|me.owner=+UnitPlayer;me.owner.pers=+Pers;me.skill=0;me.lvl=102||ret,me.skillConf
+Weapon.unloadWeapon|$W;w.gui=+GUI;w.gui.info=+TextField;w.invent=+Invent;w.invent.mass=[];w.invent.mass.2=10;w.invent.items=[];v=+Item;w.invent.items.cell=v;v.mass=2;v.kol=4;me.hold=9;me.ammo='cell;me.owner=+UnitPlayer;me.owner.invent=w.invent;me.owner.player=true;me.holder=10;me.sndReload='||me.hold,v.kol,w.invent.mass.2
+Weapon.updVariant|r=@Res;r.d=<all/>;d=@AllData;d.d=<all><weapon id="test" tip="0" lvl="5" skill="2" cat="1"><char dam="8"/></weapon></all>;me.id='test;me.owner=+Unit;me.uniq=0|0|me.variant,me.skill
+Weapon.write|me.id='test;me.variant=3;me.skill=1;me.lvl=4||ret.length

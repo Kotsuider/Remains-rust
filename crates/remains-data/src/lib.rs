@@ -173,6 +173,8 @@ pub struct BoxSpec {
 
 #[derive(Clone, Debug)]
 pub struct BoxSpawn {
+    /// Explicit, unlocked room XML stacks only.
+    pub contents: Vec<(String, u32)>,
     pub spec: BoxSpec,
     pub x: f64,
     pub y: f64,

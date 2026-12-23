@@ -31,6 +31,28 @@ def instrument(path):
         path.write_bytes("".join(lines).encode())
 
 
+def trace_dispatch(path):
+    """Observe resolved Runtime calls in the temporary build only."""
+    source = path.read_text(encoding="utf8")
+    site = "return f(self, receiver, args);"
+    if source.count(site) != 1:
+        raise ValueError("Runtime dispatch changed, update the call probe")
+    probe = """
+        thread_local! {
+            static CALLER: RefCell<String> = RefCell::new("client".into());
+        }
+        let callee = format!("{class}.{name}");
+        let caller = CALLER.replace(callee.clone());
+        let result = f(self, receiver, args);
+        CALLER.set(caller.clone());
+        if result.is_ok() || matches!(result, Err(Flow::Return(_))) {
+            eprintln!("LINK {caller} -> {callee}");
+        }
+        return result;
+    """
+    path.write_bytes(source.replace(site, probe).encode())
+
+
 def capture(game):
     target = ROOT / "target"
     target.mkdir(exist_ok=True)
@@ -41,6 +63,7 @@ def capture(game):
         shutil.copytree(ROOT / "crates", work / "crates")
         for path in (work / "crates").glob("*/src/**/*.rs"):
             instrument(path)
+        trace_dispatch(work / "crates/remains-logic/src/lib.rs")
         manifest = work / "crates/remains-client/Cargo.toml"
         manifest.write_bytes(manifest.read_bytes().replace(b'"RemainsRust"', b'"IntegrationProbe"'))
         subprocess.run(["cargo", "build", "--release", "--locked", "-p", "remains-client",
@@ -53,12 +76,16 @@ def capture(game):
         (target / "integration.log").write_bytes(run.stdout)
         run.check_returncode()
         log = run.stdout.decode("utf8", errors="replace")
-        scenes = re.findall(r"^OK (F\d+) /", log, re.M)
-        if scenes != "F1 F2 F3 F4 F7 F8 F9 F10 F11".split():
+        scenes = re.findall(r"^OK (F\d+|G) /", log, re.M)
+        if scenes != "F1 F2 F3 F4 F7 F8 F9 F10 F11 G".split():
             raise ValueError(f"Incomplete smoke run {scenes}, see target/integration.log")
         hits = sorted(set(re.findall(r"^HIT (.+)$", log.replace("\r", ""), re.M)))
         if not hits:
             raise ValueError("No function entries recorded")
+        links = sorted(set(re.findall(r"^LINK (.+)$", log.replace("\r", ""), re.M)))
+        if not links:
+            raise ValueError("No Runtime calls recorded")
+        (ROOT / "Docs/client-links.txt").write_bytes(("\n".join(links)+"\n").encode())
         (ROOT / "Docs/client-hits.txt").write_bytes(("\n".join(hits)+"\n").encode())
         print(len(hits), "distinct annotation records across", len(scenes), "scenes")
 

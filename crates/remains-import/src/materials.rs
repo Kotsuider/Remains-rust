@@ -8,8 +8,20 @@ use std::collections::HashMap;
 
 use remains_data::classes::{Form, Tile as RoomTile};
 
+#[derive(Default, Debug)]
+pub struct Magazine {
+    pub ammo: String,
+    pub capacity: u32,
+    pub skill: i32,
+    pub level: i32,
+    pub kind: i32,
+    pub hp: f64,
+}
+
 #[derive(Default)]
 pub struct Materials {
+    pub magazines: HashMap<String, Magazine>,
+    pub ammo_mass: HashMap<String, f64>,
     pub boxes: HashMap<String, remains_data::BoxSpec>,
     pub player_stats: PlayerStats,
     pub(crate) textures: HashMap<(bool, char), String>,
@@ -76,9 +88,68 @@ impl Materials {
         let mut reader = Reader::from_str(xml);
         let mut depth = 0;
         let mut material = None;
+        let mut weapon = None;
         loop {
             let event = reader.read_event()?;
             match &event {
+                Event::Start(node) if depth == 1 && node.name().as_ref() == b"weapon" => {
+                    let mut attrs = super::attributes(node)?;
+                    let value = |k: &str| {
+                        attrs
+                            .get(k)
+                            .map(|s| s.parse::<i32>())
+                            .transpose()
+                            .map(|v| v.unwrap_or_default())
+                    };
+                    let spec = Magazine {
+                        skill: value("skill")?,
+                        level: value("lvl")?,
+                        kind: value("tip")?,
+                        ..Default::default()
+                    };
+                    weapon = attrs.remove("id").map(|id| (id, spec));
+                }
+                Event::End(node) if depth == 2 && node.name().as_ref() == b"weapon" => {
+                    if let Some((id, spec)) = weapon.take()
+                        && spec.capacity > 0
+                        && spec.hp > 0.
+                        && !spec.ammo.is_empty()
+                    {
+                        result.magazines.insert(id, spec);
+                    }
+                }
+                Event::Start(node) | Event::Empty(node)
+                    if depth == 1 && node.name().as_ref() == b"item" =>
+                {
+                    let mut a = super::attributes(node)?;
+                    if a.get("tip").is_some_and(|s| s == "a")
+                        && let Some(id) = a.remove("id")
+                    {
+                        result
+                            .ammo_mass
+                            .insert(id, a.get("m").map(|m| m.parse()).transpose()?.unwrap_or(0.));
+                    }
+                }
+                Event::Start(node) | Event::Empty(node) if depth == 2 && weapon.is_some() => {
+                    let (_, spec) = weapon.as_mut().unwrap();
+                    match node.name().as_ref() {
+                        b"ammo" => {
+                            if let Some(v) = node.try_get_attribute("holder")? {
+                                spec.capacity = v.unescape_value()?.parse()?;
+                            }
+                        }
+                        b"char" if spec.hp == 0. => {
+                            if let Some(v) = node.try_get_attribute("maxhp")? {
+                                spec.hp = v.unescape_value()?.parse()?;
+                            }
+                        }
+                        b"a" if spec.ammo.is_empty() && matches!(event, Event::Start(_)) => {
+                            spec.ammo = reader.read_text(node.name())?.trim().to_owned();
+                            continue;
+                        }
+                        _ => (),
+                    }
+                }
                 Event::Start(node) | Event::Empty(node)
                     if depth == 1 && matches!(node.name().as_ref(), b"back" | b"obj") =>
                 {

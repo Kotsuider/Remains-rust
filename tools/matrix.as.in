@@ -20,6 +20,7 @@ package {
         awaiting--;
         if(awaiting==0)trace("DONE");
     }
+    public function recordBrowse(filters:Array):Boolean {return filters.length>0;}
     public function lookupClip(name:String):Object {return new MovieClip();}
     public function lookupEmpty(name:String):Object {return null;}
     public function lookupObject(name:String):Object {return {id:name};}
@@ -37,6 +38,12 @@ package {
     public function readValue(vars:Object,s:String):* {
         var cls:Class;
         var clip:MovieClip;
+        if(s=="filePicker")return {browse:recordBrowse};
+        if(s=="layers"){
+            var layers:Array=[];
+            for(var layer:int=0;layer<6;layer++)layers.push(vars.me.visual.addChild(new Sprite()));
+            return layers;
+        }
         if(s=="scrollBar"){
             cls=getDefinitionByName("fl.controls.ScrollBar") as Class;
             return new cls();
@@ -179,6 +186,7 @@ package {
         }
         if(method==parts[0].split(".")[0] && method!="Part"){
             var ctor:Class=vars.me as Class;
+            if(method=="PipPage")ctor=getDefinitionByName("fe.inter.PipPageInv") as Class;
             if(args.length==0)vars.me=new ctor();
             if(args.length==1)vars.me=new ctor(args[0]);
             if(args.length==2)vars.me=new ctor(args[0],args[1]);

@@ -6,11 +6,13 @@ if __package__:
     from .level_one import plan
     from .level_three import plan as plan_three
     from .level_four import plan as plan_four
+    from .level_five import plan as plan_five
     from .level_two import plan as plan_two
 else:
     from level_one import plan
     from level_three import plan as plan_three
     from level_four import plan as plan_four
+    from level_five import plan as plan_five
     from level_two import plan as plan_two
 import re
 
@@ -204,7 +206,7 @@ def write_layers(classes, methods, states):
                 "", ", ".join(f"`{k}`" for k in members), "", "</details>", ""]
     for level, keys in sorted(by_level.items()):
         out.extend([f'<a id="level-{level}"></a>', "", f"## Уровень {level}", ""])
-        if level in (1, 2, 3, 4):
+        if level in (1, 2, 3, 4, 5):
             out.extend([f"[План переноса по подсистемам](level-{level}.md)", ""])
         if level == 0:
             out.extend(["<details><summary>Описания классов и полей</summary>", "",
@@ -236,8 +238,8 @@ def metrics(levels, mapped, states):
            "`ported` или `verified`. Столбец AIR учитывает только индивидуальные строки опубликованных "
            "отчётов, включая null и завершение без результата. Прочерк означает отсутствие такого отчёта. "
            "Проверки полей уровня 0 и отдельные тесты вне матрицы сюда не входят.", "",
-           "Два последних столбца показывают вход в функции Rust во время запуска клиента и девяти сценариев "
-           "F1–F4, F7–F11. Разделение определяется отметкой вызванной функции. Если одна функция реализует "
+           "Два последних столбца показывают вход в функции Rust во время запуска клиента и десяти сценариев "
+           "F1–F4, F7–F11 и G. Разделение определяется отметкой вызванной функции. Если одна функция реализует "
            "несколько методов AS3, учитываются все её отметки. Вызов не подтверждает прохождение каждой ветки. "
            "Ноль означает отсутствие наблюдений в этом запуске.", "",
            "| Уровень | Методов | Основной код | Только перевод | Только часть | AIR | Вызван основной код | Вызвана только часть |",
@@ -264,11 +266,21 @@ def metrics(levels, mapped, states):
     out.append(f"| **Всего** | {len(levels)} | {code['ported']+code['verified']} | "
                f"{code['generated']} | {code['partial']} | {reports} | "
                f"{used['ported']+used['verified']+used['generated']} | {used['partial']} |")
+    links_file = ROOT / "Docs/client-links.txt"
+    if links_file.exists():
+        links = set(links_file.read_text(encoding="utf8").splitlines())
+        direct = sum(line.startswith("client -> ") for line in links)
+        out += ["", "## Связи в игровой сессии", "",
+                f"[Запись вызовов](client-links.txt) содержит {direct} прямых вызовов из клиента "
+                f"и {len(links)-direct} вложенных связей между методами. "
+                "Каждая пара учитывается один раз за все сцены. Указан класс получателя. "
+                "Считаются успешные вызовы через Runtime.dispatch. "
+                "Прямые вызовы функций Rust и переходы через super в эту метрику не входят."]
     out += ["", "## Как обновить", "",
             "Запустите `python tools/client_hits.py C:\\Remains`, затем `python tools/porting_map.py`. "
             "Скрипт собирает временную копию клиента с отметками входа в функции. "
             "Завершите остальные команды Cargo перед запуском, поскольку сборки используют общий каталог target. "
-            "Список обновляется после успешного прохождения всех девяти сцен. "
+            "Список обновляется после успешного прохождения всех десяти сцен. "
             "Журнал остаётся в `target/integration.log`. Для новой сверки AIR обновите отчёт нужного уровня отдельно.", ""]
     return "\n".join(out)
 
@@ -311,7 +323,7 @@ def generate():
     out.extend(["", "## Обновление", "",
         "Над функцией Rust поставьте строку вида "
         "`// @as3 partial fe.unit.Unit.run | Player motion only.` "
-        "Имена методов разделяются пробелами. Допустимы `partial`, `ported`, `verified`. Статус `generated` выставляет генератор уровней 1–4. "
+        "Имена методов разделяются пробелами. Допустимы `partial`, `ported`, `verified`. Статус `generated` выставляет генератор уровней 1–5. "
         "Для `verified` укажите проверку в комментарии. Перенесённые задачи удалите из NEXT в генераторе.",
         "", "После `cargo fmt` запустите `python tools/porting_map.py`. "
         "Опция `--check` проверяет актуальность без записи. Требуются Python 3.9+ и "
@@ -336,6 +348,7 @@ def generate():
             OUTPUT.with_name("level-2.md"): plan_two(levels, states),
             OUTPUT.with_name("level-3.md"): plan_three(levels, states),
             OUTPUT.with_name("level-4.md"): plan_four(levels, states),
+            OUTPUT.with_name("level-5.md"): plan_five(levels, states),
             OUTPUT.with_name("metrics.md"): metrics(levels, mapped, states)}
 
 

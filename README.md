@@ -4,11 +4,11 @@
 
 **Remains Rust** is an unofficial Windows x64 port of the original Adobe AIR game. It reads rooms, textures and character animations from your installed copy and runs the simulation in Rust at 30 ticks per second.
 
-> **Playable prototype** · Explore 20 opening rooms and try nine movement scenarios. Doors, combat, quests, sound and saves still need to be connected to the client.
+> **Playable prototype** · Explore 20 opening rooms and try nine movement scenarios plus a weapon and inventory scenario. Doors, combat, quests, sound and saves still need to be connected to the client.
 
 ## Port progress
 
-**921 of 1,769 methods ported (52.1%)** · [Detailed metrics](Docs/metrics.md) · [AS3 → Rust map](Docs/porting-map.md)
+**1,028 of 1,769 methods ported (58.1%)** · [Detailed metrics](Docs/metrics.md) · [AS3 → Rust map](Docs/porting-map.md)
 
 The levels below group ActionScript methods by their dependencies. The percentage counts ported methods. A method can pass its AIR comparison before the client starts using it.
 
@@ -19,7 +19,8 @@ The levels below group ActionScript methods by their dependencies. The percentag
 | [2 · Gameplay systems](Docs/level-2.md) | 191 / 191 | ✅ Complete | [191 method scenarios](Docs/level-2-air.md) |
 | [3 · Interactions and character logic](Docs/level-3.md) | 104 / 104 | ✅ Complete | [104 method scenarios](Docs/level-3-air.md) |
 | [4 · Controls, locations and weapons](Docs/level-4.md) | 69 / 69 | ✅ Complete | [69 method scenarios](Docs/level-4-air.md) |
-| [5 · Interface and gameplay systems](Docs/porting-levels.md#level-5) | 0 / 107 | Next | One partial implementation |
+| [5 · Interface and gameplay systems](Docs/level-5.md) | 107 / 107 | ✅ Complete | [107 method scenarios](Docs/level-5-air.md) |
+| [6 · Next dependency level](Docs/porting-levels.md#level-6) | 0 / 122 | Next | Five partial implementations |
 
 <details>
 <summary><strong>What works today</strong> · Client, importer and development tools</summary>
@@ -28,6 +29,8 @@ The levels below group ActionScript methods by their dependencies. The percentag
 | :--- | :--- |
 | Rooms | Cross open exits in all four directions. The importer can read 658 room templates from 29 XML files in both orientations. |
 | Movement | Run, dash, crouch, jump, crawl into low passages, climb ladders and swim ashore. Dedicated scenes cover flight, moving platforms and floating crates. |
+| [Game session](crates/remains-client/src/session.rs) | One runtime per scenario links the player, rooms, inventory and HUD. [Recorded method calls](Docs/client-links.txt) show which connections run in the client. |
+| Inventory | Take fixed loot, switch supported guns and load or unload ammunition. The HUD shows the magazine, reserve and weapon status. |
 | Rendering | Original textures, background objects, water, room tints, nine character animation clips and three camera modes. Rendering interpolates between simulation ticks. |
 | Verification | Replay 2,900 movement ticks across [20 AIR scenarios](Docs/port.md#запись-движения-air). Compare individual methods and record which Rust functions run in the client. |
 | Builds | Windows x64 pre-releases with SHA-256 checksums and a [GitHub Actions workflow](.github/workflows/windows.yml). |
@@ -45,7 +48,7 @@ You need the Windows Steam version of Remains and a DirectX 12 GPU. The port shi
 The client reads the files in its own directory. No manual extraction, Java or FFDec is needed to play.
 
 <details>
-<summary><strong>Controls and all nine scenarios</strong></summary>
+<summary><strong>Controls and all ten scenarios</strong></summary>
 
 | Key | Action |
 | --- | --- |
@@ -56,7 +59,10 @@ The client reads the files in its own directory. No manual extraction, Java or F
 | Space or Z | Jump (Z without grabbing a ladder), let go or jump off with A / D |
 | S or ↓ | Crouch (W / E to stand), climb down or dive |
 | S + S or S + Space | Drop through a one-way platform |
-| R | Reset to the current starting point |
+| F | Take the nearest available container’s fixed contents |
+| Tab · PgUp / PgDn | Toggle inventory · change page |
+| Q · L / U | Cycle guns · load / unload |
+| R | Restart the current scenario and clear inventory |
 | F5 | Toggle between textures and the collision view |
 | F6 | Cycle through follow, cover and whole-room views |
 | F12 | Toggle responsiveness mode (`RESP` — jump buffer, coyote time, instant sprint start / `CLASSIC` — original input timing) |
@@ -72,6 +78,7 @@ The client reads the files in its own directory. No manual extraction, Java or F
 | **F8** · Shore | Hold Space + D to jump onto the right bank. E or W alone swims to the surface. |
 | **F9** · Platform | Land on the moving platform above the pool. Jump with Space or Z, or drop through with S + S or S + Space. |
 | **F10** · Flight | Tap Space or Z in midair to toggle flight. From the ground, jump first and release. Fly up with W/E, down with S and sideways with A or D. |
+| **G** · Armory | Press F twice to collect the revolver and ten rounds. Open Tab, press L to load five rounds, then U to return them. Loot persists across room exits until you restart or change scenarios. |
 | **F11** · Floating box | Leave the controls idle. The player lands on a wooden box and sinks with it. F5 shows collision bounds. |
 
 The window title shows the current support, water state, frame rate and simulation tick. Losing focus pauses the simulation.
@@ -84,7 +91,7 @@ Each [dependency level](Docs/porting-levels.md) follows the same sequence. Trans
 
 | Stage | Goal |
 | :--- | :--- |
-| **Next · Level 5** | Group 107 methods by subsystem and port them in dependency order. Track client integration alongside the method count. |
+| **Next · Level 6** | Group 122 methods by subsystem and port them in dependency order. Track client integration alongside the method count. |
 | **First playable section** | Connect doors and tutorial triggers, containers, loot, one enemy, combat damage, destructible terrain and save/load. |
 | **Presentation and controls** | Add material masks, equipment layers, weapon positioning, combat animations, sound, HUD, menus and settings. |
 | **RPG systems** | Expand weapons, magic, telekinesis, S.A.T.S., enemy AI, trading and character progression. |
@@ -119,7 +126,7 @@ cargo +stable-x86_64-pc-windows-msvc rustc --release --locked -p remains-client 
 
 ### Test with a local installation
 
-Change the example path to your Steam library. The first command after setting the path runs all tests, including local room and movement checks. The last command opens a window, cycles through F1–F4 and F7–F11 and exits. Exit code 0 means all nine scenarios passed. Omit `--smoke-test` to play interactively without copying the executable.
+Change the example path to your Steam library. The first command after setting the path runs all tests, including local room and movement checks. The last command opens a window, cycles through F1–F4, F7–F11 and G and exits. Exit code 0 means all ten scenarios passed. Omit `--smoke-test` to play interactively without copying the executable.
 
 ```powershell
 $env:REMAINS_GAME = 'C:\Program Files (x86)\Steam\steamapps\common\Remains'
@@ -143,7 +150,7 @@ Only a successful **push to main** publishes a GitHub pre-release. Each release 
 | --- | --- |
 | [remains-data](crates/remains-data) | Shared tile, room and class layout types |
 | [remains-import](crates/remains-import) | SWF assets, material definitions, XML room decoding and player rasterization |
-| [remains-logic](crates/remains-logic) | Game logic for levels 1–3, the session runtime and reference translations for AIR comparisons |
+| [remains-logic](crates/remains-logic) | Game logic for levels 1–5, the session runtime and reference translations for AIR comparisons |
 | [remains-sim](crates/remains-sim) | Fixed-step simulation and tile collisions |
 | [remains-replay](crates/remains-replay) | Tick-by-tick comparison with AIR recordings |
 | [remains-client](crates/remains-client) | Window, input and GPU rendering with winit and wgpu |

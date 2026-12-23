@@ -436,6 +436,25 @@ fn scene(p:vec2f) -> vec3f {
     return color;
 }
 
+// Panel follows the object and light buffers. See hud::PANEL_OFFSET.
+fn inventory_panel(pos:vec2f,base:vec3f)->vec3f {
+    let count=data[3778u];
+    let scale=min(u.viewport.x/1280.0,u.viewport.y/800.0);
+    let p=(pos-vec2f(u.viewport.x,0.0))/scale+vec2f(438.0,-26.0);
+    if p.x<0.0 || p.x>=414.0 || p.y<0.0 || p.y>=f32(count)*30.0+12.0 {return base;}
+    let row=u32(max(0.0,p.y-6.0)/30.0);
+    let v=floor((p-vec2f(15.0,14.0+30.0*f32(row)))/2.0);
+    if row==0u && data[3779u]==0u {return base;}
+    let accent=select(mint,amber,row==0u || row==2u);
+    if p.x<3.0 {return accent;}
+    if row<count && all(v>=vec2f(0.0)) && v.x<384.0 && v.y<7.0 {
+        if (data[3779u+row*384u+u32(v.x)] & (1u<<u32(v.y)))!=0u {
+            return select(accent,paper,row>2u);
+        }
+    }
+    return mix(base,night,0.87);
+}
+
 fn play_view(pos:vec2f) -> vec3f {
     let world=pos/u.camera.z+u.camera.xy;
     var color=night;
@@ -446,6 +465,7 @@ fn play_view(pos:vec2f) -> vec3f {
     }
     let scale=min(u.viewport.x/1280.0,u.viewport.y/800.0);
     let ui=(pos-0.5*u.viewport)/scale;
+    color=inventory_panel(pos,color);
     if u.paused>0.0 {
         color*=0.43;
         if text_pixel(ui+vec2f(70.0,65.0),4u,4.0){color=paper;}

@@ -353,3 +353,76 @@ fn control_bindings_register_distinct_input_events() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+fn layers_preserve_order_when_replacing_a_child() -> Result<()> {
+    let c = Runtime::default();
+    let scene = c.instance("Sprite");
+    let a = c.instance("Sprite");
+    let b = c.instance("Sprite");
+    c.call(scene.clone(), "addChild", vec![a.clone()])?;
+    c.call(scene.clone(), "addChildAt", vec![b.clone(), N(0.)])?;
+    assert_eq!(
+        c.call(scene.clone(), "getChildIndex", vec![a.clone()])?,
+        N(1.)
+    );
+    assert!(
+        c.call(scene.clone(), "addChildAt", vec![b.clone(), N(3.)])
+            .is_err()
+    );
+    assert_eq!(c.call(scene.clone(), "getChildAt", vec![N(0.)])?, b);
+    c.call(scene.clone(), "removeChild", vec![a.clone()])?;
+    assert!(c.call(scene, "getChildIndex", vec![a]).is_err());
+    Ok(())
+}
+
+#[test]
+fn favorite_reassignment_clears_both_old_links() -> Result<()> {
+    let c = Runtime::default();
+    let inv = c.instance("Invent");
+    let slots = c.array(vec![]);
+    let ids = c.array(vec![]);
+    c.set(inv.clone(), "fav", slots.clone())?;
+    c.set(inv.clone(), "favIds", ids.clone())?;
+    for (name, slot) in [("a", 2.), ("b", 3.), ("a", 3.)] {
+        c.call(inv.clone(), "favItem", vec![s(name), N(slot)])?;
+    }
+    assert_eq!(c.get(slots.clone(), "2")?, Null);
+    assert_eq!(c.get(ids.clone(), "b")?, Null);
+    assert_eq!(c.get(slots.clone(), "3")?, s("a"));
+    assert_eq!(c.get(ids.clone(), "a")?, N(3.));
+    c.call(inv, "favItem", vec![s("a"), N(3.)])?;
+    assert_eq!(c.get(slots, "3")?, Null);
+    assert_eq!(c.get(ids, "a")?, Null);
+    Ok(())
+}
+
+#[test]
+fn spell_selection_toggles_without_notifications() -> Result<()> {
+    let c = Runtime::default();
+    let player = c.instance("UnitPlayer");
+    let spell = c.instance("Spell");
+    let spells = c.object(&[("test", spell.clone())]);
+    c.set(player.clone(), "invent", c.object(&[("spells", spells)]))?;
+    for expected in [spell, Null] {
+        c.call(player.clone(), "changeSpell", vec![s("test"), B(false)])?;
+        assert_eq!(c.get(player.clone(), "currentSpell")?, expected);
+    }
+    Ok(())
+}
+
+#[test]
+fn weapon_skill_penalties_are_discrete() -> Result<()> {
+    let c = Runtime::default();
+    let owner = c.instance("UnitPlayer");
+    let weapon = c.instance("Weapon");
+    c.set(owner.clone(), "pers", c.instance("Pers"))?;
+    c.set(weapon.clone(), "owner", owner)?;
+    c.set(weapon.clone(), "skill", N(0.))?;
+    for (level, expected) in [(101., 0.8), (102., 0.6)] {
+        c.set(weapon.clone(), "lvl", N(level))?;
+        assert_eq!(c.call(weapon.clone(), "checkAvail", vec![])?, B(true));
+        assert_eq!(c.get(weapon.clone(), "skillConf")?, N(expected));
+    }
+    Ok(())
+}

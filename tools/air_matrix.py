@@ -4,14 +4,14 @@ import sys
 
 from lower_level_one import sources, SCRIPTS, ROOT, inventory
 
-LEVEL = 4 if "--level4" in sys.argv else 3 if '--level3' in sys.argv else 2 if '--level2' in sys.argv else 1
+LEVEL = 5 if "--level5" in sys.argv else 4 if "--level4" in sys.argv else 3 if '--level3' in sys.argv else 2 if '--level2' in sys.argv else 1
 MULTI = LEVEL > 1
-COUNT = {1:461, 2:191, 3:104, 4:69}[LEVEL]
+COUNT = {1:461, 2:191, 3:104, 4:69, 5:107}[LEVEL]
 suffix = str(LEVEL) if MULTI else ''
 DIR = ROOT/f'extracted/matrix{suffix}'
 CASES = ROOT/f'tools/air_cases{suffix}.txt'
 FLASH = dict(MovieClip="flash.display.MovieClip", Sprite="flash.display.Sprite", TextField="flash.text.TextField", Point="flash.geom.Point", Rectangle="flash.geom.Rectangle")
-FLASH.update(visualPlayer="visualPlayer",visCurArrow="visCurArrow")
+FLASH.update(visPipInv="visPipInv",visualGUI="visualGUI",visualPlayer="visualPlayer",visCurArrow="visCurArrow")
 FLASH["Bitmap"]="flash.display.Bitmap"
 FLASH.update(URLLoader="flash.net.URLLoader",ProgressEvent="flash.events.ProgressEvent")
 FLASH.update(Color="fl.motion.Color", ColorTransform="flash.geom.ColorTransform", Matrix="flash.geom.Matrix",
@@ -122,13 +122,20 @@ def build():
             head = "me=@" + paths[owner]
         if LEVEL == 3 and not p.static and p.name != owner and owner in ("Pers","Grafon"):
             head = WORLD+";w.game=+Game;D=@AllData;D.d=<all/>;graphFixture=true;g=@Grafon;g.texUrl=[];"+head
-        if LEVEL == 4:
+        if LEVEL in (4, 5):
             head = head.replace("+fe.loc.Location", "room")
             params = params.replace("blankRoom", "<room>" + "<a>_</a>" * 25 + "</room>")
         row='|'.join([key,head+(';' if init else '')+init,params,observe])
         row=re.sub(r"(?<=[=,|])([+@])(\w+)(?=[;,|])",lambda m:m[1]+paths[m[2]],row)
         records.append(row)
     assert not overrides and len(records)==len(set(x.split('|')[0] for x in records))==COUNT, overrides
+    if LEVEL == 5:
+        # Run constructors in a second AIR process. Other cases need bare receivers.
+        def constructor(pair):
+            owner, method = pair[0].split('|')[0].split('.')
+            return owner == method or pair[0].startswith("Land.newLoc|")
+        pairs = sorted(zip(records, details), key=constructor)
+        records, details = zip(*pairs)
     validate_inventory({row.split('|')[0] for row in records})
     DIR.mkdir(exist_ok=True,parents=True)
     (DIR/'cases.txt').write_bytes(('\n'.join(records)+'\n').encode())
@@ -141,8 +148,8 @@ def validate_inventory(keys):
         table = (src / folder / "mod.rs").read_text(encoding="utf8")
         return {f"{c}.{m}" for c, m in re.findall(r'\("(\w+)", "(\w+)"\)\s*=>', table)}
 
-    if LEVEL in (3, 4):
-        suffix = "four" if LEVEL == 4 else "three"
+    if LEVEL in (3, 4, 5):
+        suffix = "five" if LEVEL == 5 else "four" if LEVEL == 4 else "three"
         if len(keys) != COUNT or keys != dispatch("level_" + suffix) or keys != {
             owner + "." + p.name for _, _, owner, p in sources(LEVEL, True)
         }:
@@ -197,13 +204,21 @@ def compare():
                 errors.append(f"{key} reference={reference.get(key)!r}, native={rust.get(key)!r}")
     if len(keys) != COUNT or calls != keys or list(rust) != keys or list(air) != keys:
         errors.append("Missing, duplicate, reordered or unexpected method")
-    if air_log.count("DONE") != 1 or rust_log.count(f"AVM2 {COUNT}") != 1:
+    if air_log.count("DONE") != (2 if LEVEL == 5 else 1) or rust_log.count(f"AVM2 {COUNT}") != 1:
         errors.append("Incomplete capture or missing bytecode verification")
     for log in (air_log, rust_log):
         files = [line for line in log if line.startswith("FILE ")]
         size = (DIR / "air/sample.txt").stat().st_size
         if files != [f"FILE sample.txt {size}"] * (0 if MULTI else 2):
             errors.append(f"Unexpected file completions {files}")
+        # The invalid save fixture must report exactly one handled failure.
+        if LEVEL == 5 and log is air_log:
+            events = [line for line in log if line]
+            expected = ["CALL PipPageOpt.completeHandler", "Error load", "A PipPageOpt.completeHandler 150"]
+            if events.count("Error load") == 1 and any(events[i:i+3] == expected for i in range(len(events))):
+                log = [line for line in log if line != "Error load"]
+            else:
+                errors.append("Unexpected invalid-save trace")
         errors.extend(line for line in log if re.match(r"^(\w*Error[: ]|ERROR)", line))
 
     counts = Counter()

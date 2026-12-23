@@ -13,6 +13,7 @@ pub struct Graphics {
     config: wgpu::SurfaceConfiguration,
     pipeline: wgpu::RenderPipeline,
     bindings: wgpu::BindGroup,
+    panel: Vec<String>,
     tiles: wgpu::Buffer,
     params: wgpu::Buffer,
     layer: wgpu::Texture,
@@ -213,6 +214,7 @@ impl Graphics {
             config,
             pipeline,
             bindings,
+            panel: Vec::new(),
             tiles,
             params,
             layer,
@@ -243,6 +245,16 @@ impl Graphics {
             self.sprite.size(),
         );
         self.pose = Some(pose);
+    }
+    pub fn update_panel(&mut self, lines: Vec<String>) {
+        if lines != self.panel {
+            self.queue.write_buffer(
+                &self.tiles,
+                (crate::hud::PANEL_OFFSET * 4) as u64,
+                bytemuck::cast_slice(&crate::hud::panel_data(&lines)),
+            );
+            self.panel = lines;
+        }
     }
     pub fn update_objects(&self, objects: &remains_sim::objects::Objects, alpha: f64) {
         let mut words = [0f32; 1 + 32 * 4];
@@ -310,7 +322,7 @@ impl Graphics {
         self.queue.write_buffer(
             &self.tiles,
             0,
-            bytemuck::cast_slice(&crate::hud::scene_data(grid, label)),
+            bytemuck::cast_slice(&crate::hud::scene_data(grid, label)[..crate::hud::PANEL_OFFSET]),
         );
         let lights = textures.light_emitters(grid);
         let mut words = [0f32; 1 + crate::hud::MAX_LIGHTS * 6];

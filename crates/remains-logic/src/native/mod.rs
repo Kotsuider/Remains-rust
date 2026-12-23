@@ -22,6 +22,8 @@ mod player;
 mod projectiles;
 mod resources;
 mod robots;
+#[cfg(not(feature = "level-five-reference"))]
+mod stage_five;
 #[cfg(not(feature = "level-four-reference"))]
 mod stage_four;
 #[cfg(not(feature = "level-three-reference"))]
@@ -45,6 +47,10 @@ pub(crate) fn lookup(name: &str, method: &str) -> Option<(Method, bool)> {
     }
     #[cfg(not(feature = "level-four-reference"))]
     if let Some(method) = stage_four::lookup(name, method) {
+        return Some(method);
+    }
+    #[cfg(not(feature = "level-five-reference"))]
+    if let Some(method) = stage_five::lookup(name, method) {
         return Some(method);
     }
     match (name, method) {

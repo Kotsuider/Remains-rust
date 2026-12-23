@@ -251,6 +251,7 @@ mod tests {
 
     fn spawn(y: f64, fixed: bool) -> BoxSpawn {
         BoxSpawn {
+            contents: Vec::new(),
             spec: BoxSpec {
                 id: "box".into(),
                 width: 60.,

@@ -138,6 +138,16 @@ impl Runtime {
                     Ok(self.array(args))
                 }
             }
+            "FileFilter" => {
+                let filter = self.instance(name);
+                for (field, value) in ["description", "extension", "macType"]
+                    .into_iter()
+                    .zip(args)
+                {
+                    self.set(filter.clone(), field, value)?;
+                }
+                Ok(filter)
+            }
             "Tile" => {
                 let tile = self.instance("Tile");
                 let coord = |i| self.num(args.get(i).cloned().unwrap_or(N(0.))) as i32;
@@ -386,6 +396,26 @@ impl Runtime {
                         self.set(obj.clone(), &(start + offset).to_string(), value)?;
                     }
                     return Ok(self.array(removed));
+                }
+                "getChildIndex" => {
+                    let child = at(0);
+                    let index = self.rows.borrow()[i]
+                        .children
+                        .iter()
+                        .position(|&id| Id(id) == child)
+                        .ok_or_else(|| Flow::Error("not a child".into()))?;
+                    return Ok(N(index as f64));
+                }
+                "addChildAt" => {
+                    let index = native::to_i32(n(1)) as usize;
+                    if index > self.rows.borrow()[i].children.len() {
+                        return Err(Flow::Error("invalid child index".into()));
+                    }
+                    let child = self.child_op(i, "addChild", at(0))?;
+                    let children = &mut self.rows.borrow_mut()[i].children;
+                    let id = children.pop().unwrap();
+                    children.insert(index.min(children.len()), id);
+                    return Ok(child);
                 }
                 "getChildAt" | "getChildByName" | "addChild" | "removeChild" | "contains" => {
                     return self.child_op(i, name, at(0));

@@ -29,7 +29,7 @@ fn dimensions(id: &str) -> Option<(f64, f64)> {
     })
 }
 
-// @as3 partial fe.loc.Box.Box | Physical definitions. Container contents and scripts pending.
+// @as3 partial fe.loc.Box.Box | Physical definitions. Random contents and scripts pending.
 pub fn definition(id: &str, a: &HashMap<String, String>) -> Result<Option<BoxSpec>> {
     if a.get("tip").map(String::as_str) != Some("box") {
         return Ok(None);
@@ -93,6 +93,7 @@ pub fn placement(
     let x = coord("x")? + spec.cells / 2.;
     Ok(Some(BoxSpawn {
         spec: spec.clone(),
+        contents: Vec::new(),
         x: if mirror { WIDTH as f64 - x } else { x } * CELL,
         y: (coord("y")? + 1.) * CELL - 1.,
     }))

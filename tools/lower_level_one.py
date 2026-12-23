@@ -8,6 +8,7 @@ from collections import Counter
 from porting_map import ROOT, SCRIPTS, inventory, graph, tiers
 from level_one import BLOCKS
 from level_four import BLOCKS as LEVEL_FOUR
+from level_five import BLOCKS as LEVEL_FIVE
 from level_three import BLOCKS as LEVEL_THREE
 from level_two import BLOCKS as LEVEL_TWO
 
@@ -25,12 +26,14 @@ class Parser:
         source = source.replace(r'/\r\n/g', r'"\r\n"').replace('/@lp/g', '"@lp"')
         source = re.sub(r'<all>.*?</all>', 'defaultLanguages()', source, flags=re.S)
         # These global expressions contain only literal text or a character set.
-        for pattern, literal in [(r'/\[/g', '['), (r'/\]/g', ']'), (r'/\[br\]/g', '[br]')]:
+        for pattern, literal in [(r'/&lp/g', '&lp'), (r'/\[/g', '['), (r'/\]/g', ']'), (r'/\[br\]/g', '[br]')]:
             source = source.replace('.replace(' + pattern + ',', '.replaceAll(' + quote(literal) + ',')
         source = source.replace(r'.replace(/[\b\r\t]/g,"")', '.stripDialogControls()')
         source = re.sub(r"Vector\.<(String|Boolean)>", r"\1Vector", source)
         if "_loc3_ = /@/g;" in source:
             source = source.replace('/@/g', '"@"').replace('.replace(_loc3_,', '.replaceAll(_loc3_,')
+        source = re.sub(r'<scr act="(?:inform|dialog)" val="id"/>',
+                        lambda m: 'new XML(' + quote(m[0]) + ')', source)
         self.tokens = [s for s in LEX.findall(source) if not s.isspace()] + ["EOF"]
         self.pos = 0
         self.types = {}
@@ -225,7 +228,7 @@ class Parser:
 def sources(level=1, include_manual=False):
     classes, lines = inventory()
     levels, _ = tiers(graph(classes, lines))
-    order = BLOCKS if level == 1 else LEVEL_TWO if level == 2 else LEVEL_THREE if level == 3 else LEVEL_FOUR
+    order = BLOCKS if level == 1 else LEVEL_TWO if level == 2 else LEVEL_THREE if level == 3 else LEVEL_FOUR if level == 4 else LEVEL_FIVE
     blocks = {name:i for i,(_,group,_) in enumerate(order,1) for name in group.split()}
     adapters = {"Pt": "addVisual remVisual setNull", "Obj": "bindMove locout", "Bonus": "setSize", "Tile": "setZForm", "BlitAnim":"step restart setStab", "Land":"saveObjs", "Location":"setKolEn"}
     for owner, names in classes.items():
@@ -305,7 +308,7 @@ class Rust:
                 return literals[name]
             if name in self.p.types:
                 return symbol(name)+'.clone()'
-            if name.startswith("visCur") or name[0].isupper() and name not in ("X","Y","X1","X2","Y1","Y2") and '_' not in name:
+            if name in ("visPipInv", "vistrapspikes") or name.startswith("visCur") or name[0].isupper() and name not in ("X","Y","X1","X2","Y1","Y2") and '_' not in name:
                 return f'c.class({quote(name)})'
         if tag in ('id','prop','index'):
             obj,key=self.target(node)
@@ -452,7 +455,7 @@ class Rust:
                 +'\n'.join(self.lines)+'\n}\n')
 
 def generate(level=1):
-    out = OUT if level == 1 else OUT.with_name("level_two" if level == 2 else "level_three" if level == 3 else "level_four")
+    out = OUT if level == 1 else OUT.with_name("level_two" if level == 2 else "level_three" if level == 3 else "level_four" if level == 4 else "level_five")
     out.mkdir(exist_ok=True)
     from class_fields import FIELD, KEYWORDS, GAME_FIELDS, LAND_FIELDS
     classes, _ = inventory()
@@ -515,5 +518,5 @@ def generate(level=1):
 if __name__=="__main__":
     import argparse
     parser = argparse.ArgumentParser()
-    parser.add_argument("--level", type=int, choices=(1, 2, 3, 4), default=1)
+    parser.add_argument("--level", type=int, choices=(1, 2, 3, 4, 5), default=1)
     generate(parser.parse_args().level)
