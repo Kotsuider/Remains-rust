@@ -45,6 +45,19 @@ impl Runtime {
         }
         Ok(self.list(selected))
     }
+    /// Build an XML element directly from evaluated E4X literal parts.
+    pub(super) fn xml_element(&self, tag: &str, attrs: &[(&str, V)], text: Option<V>) -> Result<V> {
+        let id = self.alloc("XML", false);
+        for (name, value) in attrs {
+            let list = self.list(vec![S(self.text(value.clone()))]);
+            self.rows.borrow_mut()[id].put(&format!("@{name}"), list);
+        }
+        self.rows.borrow_mut()[id].put("#name", s(tag));
+        if let Some(body) = text {
+            self.rows.borrow_mut()[id].put("#text", S(self.text(body)));
+        }
+        Ok(Id(id))
+    }
     /// Convert local XML to indexed child lists with distinct attribute presence.
     pub fn xml(&self, text: &str) -> Result<V> {
         let mut reader = Reader::from_str(text);

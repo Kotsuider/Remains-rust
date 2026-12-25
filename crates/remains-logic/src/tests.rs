@@ -426,3 +426,55 @@ fn weapon_skill_penalties_are_discrete() -> Result<()> {
     }
     Ok(())
 }
+
+#[test]
+fn upper_levels_are_registered_in_dispatch() {
+    for (class, method) in [
+        ("World", "step"),
+        ("World", "World"),
+        ("Location", "step"),
+        ("Location", "preStep"),
+        ("Location", "createUnit"),
+        ("Location", "hitTile"),
+        ("Unit", "step"),
+        ("Unit", "damage"),
+        ("Unit", "die"),
+        ("UnitPlayer", "control"),
+        ("UnitPlayer", "actions"),
+        ("Weapon", "attack"),
+        ("Weapon", "weaponAttack"),
+        ("Bullet", "Bullet"),
+        ("Bullet", "run"),
+    ] {
+        assert!(
+            lookup(class, method).is_some(),
+            "missing dispatch entry for {class}.{method}"
+        );
+    }
+}
+
+#[test]
+fn host_extensions_for_upper_levels() -> Result<()> {
+    let c = Runtime::default();
+    let arr = c.array(vec![s("b")]);
+    assert_eq!(c.call(arr.clone(), "unshift", vec![s("a")])?, N(2.));
+    assert_eq!(c.call(arr.clone(), "pop", vec![])?, s("b"));
+    assert_eq!(c.call(arr.clone(), "pop", vec![])?, s("a"));
+    assert_eq!(c.call(arr, "pop", vec![])?, U);
+
+    let mc = c.create("MovieClip", vec![])?;
+    c.call(mc.clone(), "play", vec![])?;
+    assert_eq!(c.get(mc.clone(), "playing")?, B(true));
+    c.call(mc.clone(), "stop", vec![])?;
+    assert_eq!(c.get(mc, "playing")?, B(false));
+
+    let glow = c.create("GlowFilter", vec![N(0xff0000 as f64), N(0.5)])?;
+    assert_eq!(c.get(glow.clone(), "color")?, N(0xff0000 as f64));
+    assert_eq!(c.get(glow, "alpha")?, N(0.5));
+
+    let node = c.xml_element("obj", &[("prob", s("test")), ("n", N(2.))], Some(s("hi")))?;
+    assert_eq!(c.text(c.get(node.clone(), "@prob")?), "test");
+    assert_eq!(c.text(c.get(node.clone(), "@n")?), "2");
+    assert_eq!(c.text(c.get(node, "#text")?), "hi");
+    Ok(())
+}

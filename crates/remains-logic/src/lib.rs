@@ -20,6 +20,7 @@ mod level_two;
 mod native;
 mod ops;
 mod scene;
+mod upper;
 mod xml;
 
 #[derive(Clone, Debug, PartialEq, Default)]
@@ -80,6 +81,15 @@ pub enum Flow {
     Unbound(String),
     Limit,
 }
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum HostEvent {
+    Unbound {
+        target: String,
+        method: String,
+        args: usize,
+    },
+    Trace(String),
+}
 pub type Result<T> = std::result::Result<T, Flow>;
 type Method = fn(&Runtime, V, &[V]) -> Result<V>;
 pub type Host = fn(&Runtime, V, &str, &[V]) -> Result<V>;
@@ -110,10 +120,12 @@ pub struct Runtime {
     rows: RefCell<Vec<Row>>,
     globals: RefCell<BTreeMap<String, V>>,
     resources: RefCell<BTreeMap<String, V>>,
+    host_events: RefCell<Vec<HostEvent>>,
     seed: Cell<u64>,
     remaining: Cell<usize>,
     depth: Cell<usize>,
     host: Host,
+    record_trace: Cell<bool>,
     pub elapsed_ms: Cell<f64>,
     pub unix_ms: Cell<f64>,
     /// Minutes east of UTC for the timestamp being formatted. Defaults to UTC for replay.
@@ -132,14 +144,39 @@ impl Runtime {
             rows: Default::default(),
             globals: Default::default(),
             resources: Default::default(),
+            host_events: Default::default(),
             seed: Cell::new(seed.max(1)),
             remaining: Cell::new(1_000_000),
             depth: Cell::new(0),
             host,
+            record_trace: Cell::new(false),
             elapsed_ms: Cell::new(0.),
             unix_ms: Cell::new(0.),
             local_offset_minutes: Cell::new(0),
         }
+    }
+    /// Session runtime that records unbound platform calls and trace messages instead of aborting.
+    pub fn new_recording(seed: u64) -> Self {
+        let rt = Self::new(seed, |c, obj, name, args| {
+            let target = c.class_name(obj);
+            c.push_host_event(HostEvent::Unbound {
+                target,
+                method: name.into(),
+                args: args.len(),
+            });
+            Ok(U)
+        });
+        rt.record_trace.set(true);
+        rt
+    }
+    pub fn push_host_event(&self, event: HostEvent) {
+        self.host_events.borrow_mut().push(event);
+    }
+    pub fn drain_host_events(&self) -> Vec<HostEvent> {
+        std::mem::take(&mut *self.host_events.borrow_mut())
+    }
+    pub fn host_events(&self) -> Vec<HostEvent> {
+        self.host_events.borrow().clone()
     }
     pub fn random(&self) -> f64 {
         let mut x = self.seed.get();
@@ -390,6 +427,18 @@ impl Runtime {
         self.call_frame(|| method(self, obj, &args))
     }
 
+    // Invoke the nearest ancestor constructor when chaining `super(...)` from upper levels.
+    fn call_super_ctor(&self, obj: V, owner: &str, args: Vec<V>) -> Result<V> {
+        let mut current = generated::parent(owner);
+        while let Some(base) = current {
+            if let Some((method, false)) = lookup(base, base) {
+                return self.call_frame(|| method(self, obj, &args));
+            }
+            current = generated::parent(base);
+        }
+        Ok(U)
+    }
+
     fn call_frame(&self, invoke: impl FnOnce() -> Result<V>) -> Result<V> {
         let depth = self.depth.get();
         if depth == 0 {
@@ -445,7 +494,10 @@ fn lookup(class: &str, name: &str) -> Option<(Method, bool)> {
         let found = found.or_else(|| level_four::lookup(owner, name));
         #[cfg(feature = "level-five-reference")]
         let found = found.or_else(|| level_five::lookup(owner, name));
-        if let Some(found) = found.or_else(|| generated::lookup(owner, name)) {
+        if let Some(found) = found
+            .or_else(|| generated::lookup(owner, name))
+            .or_else(|| upper::lookup(owner, name))
+        {
             return Some(found);
         }
         current = generated::parent(owner);

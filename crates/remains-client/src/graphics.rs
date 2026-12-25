@@ -1,10 +1,18 @@
 use crate::animation::Pose;
+use remains_import::player::sprites::SpriteImage;
 use remains_import::player::{ANCHOR, Player, SIZE};
 use remains_import::{Grid, Textures};
 use remains_sim::Point;
 use std::sync::Arc;
 use wgpu::util::DeviceExt;
 use winit::window::Window;
+
+pub const WEAPON_TEX_SIZE: u32 = 96;
+pub const RAIDER_FRAME_SIZE: u32 = 120;
+pub const RAIDER_SHEET_COLS: u32 = 24;
+pub const RAIDER_SHEET_ROWS: u32 = 6;
+pub const RAIDER_SHEET_W: u32 = RAIDER_FRAME_SIZE * RAIDER_SHEET_COLS;
+pub const RAIDER_SHEET_H: u32 = RAIDER_FRAME_SIZE * RAIDER_SHEET_ROWS;
 
 pub struct Graphics {
     surface: wgpu::Surface<'static>,
@@ -21,7 +29,12 @@ pub struct Graphics {
     water: wgpu::Texture,
     boxes: wgpu::Texture,
     fog: wgpu::Texture,
-    pose: Option<Pose>,
+    weapon_tex: wgpu::Texture,
+    raider_tex: wgpu::Texture,
+    ui_tex: wgpu::Texture,
+    pub has_weapon_tex: bool,
+    pub has_raider_tex: bool,
+    pose: Option<(Pose, bool)>,
     pub textured: bool,
     pub rtx: bool,
     pub adapter: String,
@@ -153,6 +166,51 @@ impl Graphics {
             view_formats: &[],
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
         });
+        let weapon_tex = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("Weapon sprite"),
+            size: wgpu::Extent3d {
+                width: WEAPON_TEX_SIZE,
+                height: WEAPON_TEX_SIZE,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba8Unorm,
+            view_formats: &[],
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        });
+        let raider_tex = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("Raider sprite sheet"),
+            size: wgpu::Extent3d {
+                width: RAIDER_SHEET_W,
+                height: RAIDER_SHEET_H,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba8Unorm,
+            view_formats: &[],
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        });
+        let ui_tex = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("PipBuck/HUD UI overlay"),
+            size: wgpu::Extent3d {
+                width: crate::ui::UI_W as u32,
+                height: crate::ui::UI_H as u32,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba8Unorm,
+            view_formats: &[],
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        });
+        let ui_view = ui_tex.create_view(&Default::default());
+        let weapon_view = weapon_tex.create_view(&Default::default());
+        let raider_view = raider_tex.create_view(&Default::default());
         let fog_view = fog.create_view(&Default::default());
         let props = boxes.create_view(&Default::default());
         let liquid = water.create_view(&Default::default());
@@ -205,6 +263,18 @@ impl Graphics {
                     binding: 7,
                     resource: wgpu::BindingResource::TextureView(&fog_view),
                 },
+                wgpu::BindGroupEntry {
+                    binding: 8,
+                    resource: wgpu::BindingResource::TextureView(&weapon_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 9,
+                    resource: wgpu::BindingResource::TextureView(&raider_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 10,
+                    resource: wgpu::BindingResource::TextureView(&ui_view),
+                },
             ],
         });
         Ok(Self {
@@ -222,6 +292,11 @@ impl Graphics {
             water,
             boxes,
             fog,
+            weapon_tex,
+            raider_tex,
+            ui_tex,
+            has_weapon_tex: false,
+            has_raider_tex: false,
             pose: None,
             textured: true,
             rtx: false,
@@ -230,8 +305,8 @@ impl Graphics {
     }
 
     // @as3 partial fe.unit.Unit.setVisPos | Foot anchor and facing, without camera effects.
-    pub fn set_pose(&mut self, player: &Player, pose: Pose) {
-        if self.pose == Some(pose) {
+    pub fn set_pose(&mut self, player: &Player, pose: Pose, magic: bool) {
+        if self.pose == Some((pose, magic)) {
             return;
         }
         self.queue.write_texture(
@@ -244,7 +319,7 @@ impl Graphics {
             },
             self.sprite.size(),
         );
-        self.pose = Some(pose);
+        self.pose = Some((pose, magic));
     }
     pub fn update_panel(&mut self, lines: Vec<String>) {
         if lines != self.panel {
@@ -285,6 +360,62 @@ impl Graphics {
                 rows_per_image: Some(remains_sim::lighting::LIGHT_HEIGHT as u32),
             },
             self.fog.size(),
+        );
+    }
+
+    pub fn set_weapon_sprite(&mut self, img: &SpriteImage) {
+        if img.width != WEAPON_TEX_SIZE || img.height != WEAPON_TEX_SIZE {
+            return;
+        }
+        self.queue.write_texture(
+            self.weapon_tex.as_image_copy(),
+            &img.rgba,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(WEAPON_TEX_SIZE * 4),
+                rows_per_image: Some(WEAPON_TEX_SIZE),
+            },
+            self.weapon_tex.size(),
+        );
+        self.has_weapon_tex = true;
+    }
+
+    pub fn set_raider_sprite(&mut self, img: &SpriteImage) {
+        if img.width != RAIDER_SHEET_W || img.height != RAIDER_SHEET_H {
+            return;
+        }
+        self.queue.write_texture(
+            self.raider_tex.as_image_copy(),
+            &img.rgba,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(RAIDER_SHEET_W * 4),
+                rows_per_image: Some(RAIDER_SHEET_H),
+            },
+            self.raider_tex.size(),
+        );
+        self.has_raider_tex = true;
+    }
+
+    pub fn update_ui(&self, rgba: &[u8]) {
+        self.queue.write_texture(
+            self.ui_tex.as_image_copy(),
+            rgba,
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(crate::ui::UI_W as u32 * 4),
+                rows_per_image: Some(crate::ui::UI_H as u32),
+            },
+            self.ui_tex.size(),
+        );
+    }
+
+    pub fn update_combat(&self, words: &[u32]) {
+        debug_assert_eq!(words.len(), crate::hud::COMBAT_SIZE);
+        self.queue.write_buffer(
+            &self.tiles,
+            (crate::hud::COMBAT_OFFSET * 4) as u64,
+            bytemuck::cast_slice(words),
         );
     }
 
@@ -377,7 +508,7 @@ impl Graphics {
             self.config.format.is_srgb() as u32 as f32,
             height,
             self.textured as u32 as f32,
-            if self.pose.is_some_and(|p| p.left) {
+            if self.pose.is_some_and(|(p, _)| p.left) {
                 -1.
             } else {
                 1.

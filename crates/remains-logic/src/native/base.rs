@@ -74,6 +74,31 @@ pub(super) fn in_form(c: &Runtime, tile: V, args: &[V]) -> Result<V> {
     Ok(U)
 }
 
+pub(super) fn distance_squared(c: &Runtime, obj: V, args: &[V]) -> Result<V> {
+    let player = c.get(c.get(c.class("World"), "w")?, "gg")?;
+    let provided = arg(args, 0);
+    let target = if is_nullish(&provided) {
+        player.clone()
+    } else {
+        provided
+    };
+    let fraction = if target == player { 0.75 } else { 0.5 };
+    let dx = get_num(c, &target, "X")? - get_num(c, &obj, "X")?;
+    let dy =
+        get_num(c, &target, "Y")? - get_num(c, &target, "scY")? * fraction - get_num(c, &obj, "Y")?
+            + get_num(c, &obj, "scY")? / 2.0;
+    let mut dist = dx * dx + dy * dy;
+    if dist.is_nan() {
+        dist = -1.0;
+    }
+    set_prop(c, &obj, "rasst2", N(dist))?;
+    Ok(N(dist))
+}
+
+pub(super) fn bullet_hit_default(_: &Runtime, _: V, _: &[V]) -> Result<V> {
+    Ok(N(-1.0))
+}
+
 pub(super) fn set_coordinates(c: &Runtime, camera: V, args: &[V]) -> Result<V> {
     let display = arg(args, 0);
     let scale = get_num(c, &camera, "scaleV")?;

@@ -1,9 +1,18 @@
 //! One simulation and one AS3-compatible object graph per scenario.
-use crate::{camera::Camera, inventory::Inventory};
+use crate::{camera::Camera, combat::CombatState, interact::InteractState, inventory::Inventory};
 use remains_import::{Coord, Land, Materials};
 use remains_logic::{Result, Runtime, V};
 use remains_sim::{HZ, Input, World, objects::Objects};
-use std::collections::HashMap;
+use std::{
+    collections::{HashMap, HashSet},
+    path::PathBuf,
+};
+
+struct GameAssets {
+    root: PathBuf,
+    pfe: Vec<u8>,
+    lang: String,
+}
 
 pub struct GameSession {
     pub world: World,
@@ -14,7 +23,12 @@ pub struct GameSession {
     viewport: (u32, u32),
     pub materials: Materials,
     pub inventory: Inventory,
+    pub combat: CombatState,
+    pub interact: InteractState,
+    pub modified_tiles: HashSet<(Coord, usize)>,
+    pub room_dirty: bool,
     pub logic: Logic,
+    assets: Option<GameAssets>,
 }
 
 // Handles are valid only inside this runtime. Location identity survives round trips.
@@ -32,7 +46,7 @@ pub struct Logic {
 
 impl Logic {
     fn new(hp: f64) -> Result<Self> {
-        let c = Runtime::default();
+        let c = Runtime::new_recording(1);
         let world = c.instance("World");
         c.set(c.class("World"), "w", world.clone())?;
         let root = |key: &str, class: &str| c.set(world.clone(), key, c.instance(class));
@@ -161,10 +175,49 @@ impl GameSession {
             logic,
             camera: Camera::default(),
             inventory: Inventory::default(),
+            combat: CombatState::default(),
+            interact: InteractState::default(),
+            modified_tiles: HashSet::new(),
+            room_dirty: false,
+            assets: None,
         };
+        session.sync_doors(room);
         session.camera.enter(session.world.sample(1.));
         session.zoom(0)?;
         Ok(session)
+    }
+
+    /// Bind embedded XML banks (`AllData`, `GameData`) and localization (`Res.d`).
+    pub fn bind_assets(
+        &mut self,
+        root: PathBuf,
+        pfe: Vec<u8>,
+        lang: &str,
+    ) -> std::result::Result<(), Box<dyn std::error::Error>> {
+        let assets = GameAssets {
+            root,
+            pfe,
+            lang: lang.to_owned(),
+        };
+        Self::apply_assets(&self.logic.rt, &assets)?;
+        self.assets = Some(assets);
+        Ok(())
+    }
+
+    fn apply_assets(
+        rt: &Runtime,
+        assets: &GameAssets,
+    ) -> std::result::Result<(), Box<dyn std::error::Error>> {
+        remains_import::bind_game_data(rt, &assets.pfe)?;
+        let selected = remains_import::bind_localization(rt, &assets.root, &assets.lang)?;
+        let _ = rt.set(rt.class("Capabilities"), "language", selected.into());
+        Ok(())
+    }
+
+    fn drain_host_events(&self) {
+        for event in self.logic.rt.drain_host_events() {
+            eprintln!("[host] {event:?}");
+        }
     }
 
     pub fn resize(&mut self, width: u32, height: u32) -> Result<()> {
@@ -203,14 +256,22 @@ impl GameSession {
             .rt
             .num(self.logic.rt.get(self.logic.cam.clone(), "isZoom")?) as i32;
         self.logic = Logic::new(self.world.stats().hp)?;
+        if let Some(assets) = &self.assets {
+            let _ = Self::apply_assets(&self.logic.rt, assets);
+        }
         self.zoom(mode)?;
         self.camera.enter(start);
         self.logic.enter(room, &self.land[&room].name)?;
         self.inventory = Inventory::default();
+        self.combat.clear();
+        self.interact.clear();
+        self.modified_tiles.clear();
+        self.room_dirty = false;
         for (&coord, r) in &mut self.land {
             r.grid.2.clear();
             self.objects.insert(coord, Objects::spawn(&mut r.grid));
         }
+        self.sync_doors(room);
         self.logic.sync_motion(&self.world)
     }
 
@@ -224,10 +285,18 @@ impl GameSession {
         if changed {
             self.camera.enter(self.world.sample(1.));
             self.logic.enter(self.room, &self.land[&self.room].name)?;
+            self.sync_doors(self.room);
         } else {
             self.camera.tick(self.world.sample(1.));
         }
         self.logic.sync_motion(&self.world)?;
+        self.tick_combat();
+        self.tick_triggers();
+        self.drain_host_events();
         Ok(changed)
+    }
+
+    pub fn take_room_dirty(&mut self) -> bool {
+        std::mem::take(&mut self.room_dirty)
     }
 }

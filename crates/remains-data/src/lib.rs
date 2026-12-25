@@ -62,10 +62,34 @@ pub struct Shelf {
     pub top: f64,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TriggerKind {
+    Area,
+    Door,
+    Sign,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct RoomTrigger {
+    pub kind: TriggerKind,
+    pub id: String,
+    pub uid: String,
+    pub mess: String,
+    /// Top-left cell X/Y in world pixels (after mirroring).
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+    pub down: bool,
+    pub locked: bool,
+    pub open: bool,
+}
+
 #[derive(Clone, Debug)]
 pub struct RoomArt {
     pub template: classes::Room,
     pub boxes: Vec<BoxSpawn>,
+    pub triggers: Vec<RoomTrigger>,
     pub wall: String,
     pub color: String,
     pub water_kind: usize,
@@ -81,6 +105,7 @@ impl Default for RoomArt {
         Self {
             template: classes::Room::default(),
             boxes: Vec::new(),
+            triggers: Vec::new(),
             wall: String::new(),
             color: String::new(),
             water_kind: 0,

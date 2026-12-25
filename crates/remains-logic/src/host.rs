@@ -86,8 +86,27 @@ impl Runtime {
     pub(super) fn global(&self, name: &str, args: Vec<V>) -> Result<V> {
         match name{
             "getTimer"=>Ok(N(self.elapsed_ms.get())),
+            "getDefinitionByName" if self.record_trace.get() => {
+                let raw = self.text(args.first().cloned().unwrap_or(U));
+                let short = raw.rsplit('.').next().unwrap_or(&raw);
+                if short.is_empty() {
+                    Ok(Null)
+                } else {
+                    Ok(self.class(short))
+                }
+            }
             "defaultLanguages"=>self.xml("<all><lang id='ru' file='text_ru.xml'>Русский</lang><lang id='en' file='text_en.xml'>English</lang></all>"),
-            "trace"=>Ok(U),
+            "trace" => {
+                if self.record_trace.get() {
+                    let msg = args
+                        .iter()
+                        .map(|v| self.text(v.clone()))
+                        .collect::<Vec<_>>()
+                        .join(" ");
+                    self.push_host_event(HostEvent::Trace(msg));
+                }
+                Ok(U)
+            }
             _=>(self.host)(self,U,name,&args)
         }
     }
@@ -113,6 +132,24 @@ impl Runtime {
             "URLRequest" => &["url"],
             "ColorMatrixFilter" => &["matrix"],
             "BlurFilter" => &["blurX", "blurY", "quality"],
+            "GlowFilter" => &[
+                "color", "alpha", "blurX", "blurY", "strength", "quality", "inner", "knockout",
+            ],
+            "DropShadowFilter" => &[
+                "distance",
+                "angle",
+                "color",
+                "alpha",
+                "blurX",
+                "blurY",
+                "strength",
+                "quality",
+                "inner",
+                "knockout",
+                "hideObject",
+            ],
+            "TextFormat" => &["font", "size", "color", "bold", "italic", "underline"],
+            "Bitmap" => &["bitmapData", "pixelSnapping", "smoothing"],
             _ => &[],
         };
         for (i, key) in keys.iter().enumerate() {
@@ -203,8 +240,18 @@ impl Runtime {
                 Ok(obj)
             }
             "Point" | "Rectangle" | "Matrix" | "ColorTransform" | "ColorMatrixFilter"
-            | "BlurFilter" | "SoundTransform" | "URLRequest" | "StyleSheet" | "MovieClip"
-            | "Sprite" | "MouseCursorData" => Ok(self.native(name, args)),
+            | "BlurFilter" | "GlowFilter" | "DropShadowFilter" | "SoundTransform"
+            | "URLRequest" | "URLLoader" | "FileReference" | "ByteArray" | "TextFormat"
+            | "Bitmap" | "StyleSheet" | "MovieClip" | "Sprite" | "MouseCursorData" => {
+                Ok(self.native(name, args))
+            }
+            _ if name.starts_with("visual")
+                || name.starts_with("vis")
+                || name.starts_with("tile")
+                || name.starts_with("ThunderHead") =>
+            {
+                Ok(self.native(name, args))
+            }
             _ => (self.host)(self, self.class(name), "new", &args),
         }
     }
@@ -283,6 +330,7 @@ impl Runtime {
             let pos = |x: usize| n(x).max(0.) as usize;
             return Ok(match name {
                 "replaceAll" => S(text.replace(&key, &self.text(at(1)))),
+                "getStackTrace" => obj.clone(),
                 "stripDialogControls" => S(text.replace(['\u{8}', '\r', '\t'], "")),
                 "charCodeAt" => N(if n(0) < 0. {
                     f64::NAN
@@ -428,6 +476,7 @@ impl Runtime {
                     self.set(obj, "locked", B(name == "lock"))?;
                     return Ok(U);
                 }
+                "copyPixels" if class == "BitmapData" => return Ok(U),
                 "setPixel" | "setPixel32" => {
                     self.write_pixel(
                         i,
@@ -468,6 +517,22 @@ impl Runtime {
                     }
                     return Ok(N(row.length as f64));
                 }
+                "pop" if class == "Array" => {
+                    let len = self.rows.borrow()[i].length;
+                    if len == 0 {
+                        return Ok(U);
+                    }
+                    let removed = self.call(obj, "splice", vec![N((len - 1) as f64), N(1.)])?;
+                    return self.get(removed, "0");
+                }
+                "unshift" if class == "Array" => {
+                    let mut splice_args = Vec::with_capacity(args.len() + 2);
+                    splice_args.push(N(0.));
+                    splice_args.push(N(0.));
+                    splice_args.extend(args.iter().cloned());
+                    self.call(obj.clone(), "splice", splice_args)?;
+                    return Ok(N(self.rows.borrow()[i].length as f64));
+                }
                 "concat" => {
                     let mut values = self.items(obj, true)?;
                     for v in args {
@@ -498,6 +563,15 @@ impl Runtime {
                 "gotoAndPlay" | "gotoAndStop" => {
                     self.set(obj.clone(), "currentFrame", at(0))?;
                     self.set(obj, "playing", B(name == "gotoAndPlay"))?;
+                    return Ok(U);
+                }
+                "stop" | "play"
+                    if matches!(class.as_str(), "MovieClip" | "Sprite")
+                        || class.starts_with("vis")
+                        || class.starts_with("tile")
+                        || class.starts_with("ThunderHead") =>
+                {
+                    self.set(obj, "playing", B(name == "play"))?;
                     return Ok(U);
                 }
                 "addEventListener" | "removeEventListener" | "hasEventListener" => {

@@ -10,7 +10,7 @@ mod objects;
 pub mod player;
 mod textures;
 pub use materials::{Magazine, Materials};
-pub use remains_data::{Coord, Grid, HEIGHT, Land, Room, WIDTH};
+pub use remains_data::{Coord, Grid, HEIGHT, Land, Room, RoomTrigger, TriggerKind, WIDTH};
 pub use textures::Textures;
 pub const ROOM: &str = "room_1_0";
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
@@ -25,6 +25,87 @@ pub fn bind_game_data(runtime: &remains_logic::Runtime, swf: &[u8]) -> Result<()
         runtime.bind_resource(name, data);
     }
     Ok(())
+}
+
+/// Bind `Res.d` from `lang.xml` and its matching `text_*.xml` table in `root`.
+/// Returns the selected language ID (e.g. `"ru"` or `"en"`).
+pub fn bind_localization(
+    runtime: &remains_logic::Runtime,
+    root: &Path,
+    preferred_lang: &str,
+) -> Result<String> {
+    let lang_xml_path = root.join("lang.xml");
+    let mut selected_id = preferred_lang.to_owned();
+    let mut selected_file = format!("text_{preferred_lang}.xml");
+    let mut default_id = None;
+    let mut default_file = None;
+    let mut first = None;
+    if let Ok(raw) = fs::read_to_string(&lang_xml_path) {
+        let mut reader = Reader::from_str(&raw);
+        let mut fallback_id = String::new();
+        loop {
+            match reader.read_event()? {
+                Event::Start(e) if e.name().as_ref() == b"all" => {
+                    for attr in e.attributes().flatten() {
+                        if attr.key.as_ref() == b"default" {
+                            fallback_id = attr.unescape_value()?.into_owned();
+                        }
+                    }
+                }
+                Event::Start(e) | Event::Empty(e) if e.name().as_ref() == b"lang" => {
+                    let mut id = None;
+                    let mut file = None;
+                    let mut off = false;
+                    for attr in e.attributes().flatten() {
+                        match attr.key.as_ref() {
+                            b"id" => id = Some(attr.unescape_value()?.into_owned()),
+                            b"file" => file = Some(attr.unescape_value()?.into_owned()),
+                            b"off" => off = attr.unescape_value()? == "1",
+                            _ => {}
+                        }
+                    }
+                    if !off && let (Some(id), Some(file)) = (id, file) {
+                        if first.is_none() {
+                            first = Some((id.clone(), file.clone()));
+                        }
+                        if id == preferred_lang {
+                            selected_id = id;
+                            selected_file = file;
+                            default_id = None;
+                            break;
+                        }
+                        if id == fallback_id {
+                            default_id = Some(id);
+                            default_file = Some(file);
+                        }
+                    }
+                }
+                Event::Eof => break,
+                _ => {}
+            }
+        }
+        if let (Some(id), Some(file)) = (default_id, default_file)
+            && !root.join(&selected_file).exists()
+        {
+            selected_id = id;
+            selected_file = file;
+        } else if !root.join(&selected_file).exists()
+            && let Some((id, file)) = first
+        {
+            selected_id = id;
+            selected_file = file;
+        }
+    }
+    let text_path = root.join(&selected_file);
+    let raw = fs::read_to_string(&text_path).map_err(|e| format!("{selected_file} — {e}"))?;
+    let dict = runtime
+        .xml(&raw)
+        .map_err(|e| format!("{selected_file}: {e:?}"))?;
+    let res = runtime.class("Res");
+    runtime
+        .set(res, "d", dict)
+        .map_err(|e| format!("Res.d: {e:?}"))?;
+    Ok(selected_id)
 }
 
 pub fn load(root: &Path) -> Result<Grid> {
@@ -127,6 +208,72 @@ fn attributes(
     Ok(attrs)
 }
 
+fn parse_trigger(
+    a: &remains_data::classes::Attributes,
+    mirror: bool,
+) -> Option<remains_data::RoomTrigger> {
+    use remains_data::{CELL, RoomTrigger, TriggerKind};
+    let id = a.get("id")?.as_str();
+    let uid = a.get("uid").cloned().unwrap_or_default();
+    let mess = a.get("mess").cloned().unwrap_or_default();
+    let kind = if id == "area" {
+        TriggerKind::Area
+    } else if id.starts_with("door") {
+        TriggerKind::Door
+    } else if uid.starts_with("trSign") || !mess.is_empty() {
+        TriggerKind::Sign
+    } else {
+        return None;
+    };
+    let cx = a.get("x")?.parse::<f64>().ok()?;
+    let cy = a.get("y")?.parse::<f64>().ok()?;
+    let cells_w = a
+        .get("w")
+        .and_then(|v| v.parse::<f64>().ok())
+        .unwrap_or(1.0)
+        .max(1.0);
+    let cells_h = a
+        .get("h")
+        .and_then(|v| v.parse::<f64>().ok())
+        .unwrap_or(if kind == TriggerKind::Door { 2.0 } else { 1.0 })
+        .max(1.0);
+    let x_cells = if mirror {
+        WIDTH as f64 - cx - cells_w
+    } else {
+        cx
+    };
+    let y_cells = if kind == TriggerKind::Door {
+        (cy + 1.0 - cells_h).max(0.0)
+    } else {
+        cy
+    };
+    let locked = a
+        .get("lock")
+        .and_then(|v| v.parse::<i32>().ok())
+        .is_some_and(|v| v > 0);
+    let open = a
+        .get("open")
+        .and_then(|v| v.parse::<i32>().ok())
+        .is_some_and(|v| v > 0);
+    let down = a
+        .get("down")
+        .and_then(|v| v.parse::<i32>().ok())
+        .is_some_and(|v| v > 0);
+    Some(RoomTrigger {
+        kind,
+        id: id.to_owned(),
+        uid,
+        mess,
+        x: x_cells * CELL,
+        y: y_cells * CELL,
+        w: cells_w * CELL,
+        h: cells_h * CELL,
+        down,
+        locked,
+        open,
+    })
+}
+
 /// Visit room templates in XML order. Returning false stops after the current room.
 // @as3 partial fe.loc.Location.buildLoc | Room coordinates, tiles, backdrops, water and decoration placement.
 pub fn visit_rooms(
@@ -209,6 +356,10 @@ fn placed_rooms(
             }
             Event::Empty(e) | Event::Start(e) if name.is_some() && e.name().as_ref() == b"obj" => {
                 container = None;
+                let a = attributes(&e)?;
+                if let Some(trigger) = parse_trigger(&a, mirror) {
+                    grid.1.triggers.push(trigger);
+                }
                 if let Some(spawn) = objects::placement(&e, materials, mirror)? {
                     if nested
                         && e.try_get_attribute("lock")?
@@ -305,6 +456,28 @@ mod tests {
         })
         .unwrap();
         assert_eq!(count, 1);
+    }
+
+    #[test]
+    fn parses_area_door_and_sign_triggers() {
+        let line = format!("<a>{}</a>", ".".repeat(WIDTH - 1));
+        let xml = format!(
+            "<room name='r'>{}<obj id='area' uid='trCont' mess='trCont' x='10' y='5' w='3'/><obj id='door1' x='20' y='15' lock='1'/><obj id='wallcab' uid='trSign1' x='5' y='10'/></room>",
+            line.repeat(HEIGHT)
+        );
+        visit_rooms(&xml, &Materials::default(), false, |_, g| {
+            assert_eq!(g.1.triggers.len(), 3);
+            assert_eq!(g.1.triggers[0].kind, TriggerKind::Area);
+            assert_eq!(g.1.triggers[0].uid, "trCont");
+            assert_eq!(g.1.triggers[0].w, 120.0);
+            assert_eq!(g.1.triggers[1].kind, TriggerKind::Door);
+            assert!(g.1.triggers[1].locked);
+            assert_eq!(g.1.triggers[1].h, 80.0);
+            assert_eq!(g.1.triggers[2].kind, TriggerKind::Sign);
+            assert_eq!(g.1.triggers[2].uid, "trSign1");
+            true
+        })
+        .unwrap();
     }
     #[test]
     fn reject_incomplete_grid() {

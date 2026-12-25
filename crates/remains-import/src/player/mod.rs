@@ -1,6 +1,9 @@
 //! The base visualPlayer MovieClip, rasterized locally without executing ABC.
+pub mod font;
 pub(crate) mod scenery;
 mod shapes;
+pub mod sprites;
+pub mod ui_skins;
 use super::Result;
 use remains_data::classes::{AppearStatics, Clip as DisplayClip, Value};
 use std::{
@@ -273,6 +276,10 @@ pub struct Player {
 impl Player {
     // @as3 partial fe.unit.UnitPlayer.UnitPlayer | Base visual only, loaded from the local SWF.
     pub fn load(root: &Path) -> Result<Self> {
+        Self::load_with_magic(root, false)
+    }
+
+    pub fn load_with_magic(root: &Path, magic: bool) -> Result<Self> {
         let rgb = |color| {
             let t = palette(color);
             Value::Native(
@@ -288,7 +295,7 @@ impl Player {
             trEye: rgb(1504067),
             ..Default::default()
         };
-        Self::load_with_appearance(root, &appearance, false)
+        Self::load_with_appearance(root, &appearance, magic)
     }
 
     pub fn load_with_appearance(

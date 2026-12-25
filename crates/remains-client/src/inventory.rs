@@ -7,7 +7,7 @@ use winit::keyboard::KeyCode;
 
 #[derive(Default)]
 pub struct Inventory {
-    taken: HashSet<(Coord, usize)>,
+    pub(crate) taken: HashSet<(Coord, usize)>,
     open: bool,
     page: usize,
     // Rendered text only. Never read back into gameplay.
@@ -16,7 +16,136 @@ pub struct Inventory {
 
 pub const PAGE: usize = 8;
 
+pub(crate) struct InventorySnapshot {
+    pub items: Vec<(String, u32)>,
+    pub weapons: Vec<(String, f64, f64)>,
+    pub equipped: Option<String>,
+}
+
 impl Logic {
+    pub(crate) fn snapshot_inventory(&self) -> Result<InventorySnapshot> {
+        let c = &self.rt;
+        let items_obj = c.get(self.invent.clone(), "items")?;
+        let mut items = Vec::new();
+        for id in c.keys(items_obj.clone())? {
+            let n = c.num(c.get(c.get(items_obj.clone(), &id)?, "kol")?) as u32;
+            if n > 0 {
+                items.push((id, n));
+            }
+        }
+        items.sort();
+
+        let weapons_obj = c.get(self.invent.clone(), "weapons")?;
+        let mut weapons = Vec::new();
+        for id in c.keys(weapons_obj.clone())? {
+            let w = c.get(weapons_obj.clone(), &id)?;
+            if c.truth(w.clone()) {
+                let hold = c.num(c.get(w.clone(), "hold")?);
+                let dmg = c.num(c.get(w, "damage")?);
+                weapons.push((id, hold, if dmg.is_finite() { dmg } else { 0.0 }));
+            }
+        }
+        weapons.sort_by(|a, b| a.0.cmp(&b.0));
+
+        let equipped = c
+            .get(self.player.clone(), "currentWeapon")
+            .ok()
+            .filter(|w| c.truth(w.clone()))
+            .and_then(|w| c.get(w, "id").ok())
+            .map(|id| c.text(id));
+        Ok(InventorySnapshot {
+            items,
+            weapons,
+            equipped,
+        })
+    }
+
+    pub(crate) fn restore_inventory(
+        &self,
+        items: &[(String, u32)],
+        weapons: &[(String, f64, f64)],
+        equipped: Option<&str>,
+        data: &Materials,
+    ) -> Result<()> {
+        let c = &self.rt;
+        c.set(self.invent.clone(), "items", c.array(vec![]))?;
+        c.set(self.invent.clone(), "weapons", c.array(vec![]))?;
+        c.set(self.invent.clone(), "mass", c.array(vec![0.into(); 4]))?;
+        c.set(self.player.clone(), "currentWeapon", V::Null)?;
+        for (id, count) in items {
+            self.receive(id, *count, data)?;
+        }
+        for (id, hold, dmg) in weapons {
+            let wmap = c.get(self.invent.clone(), "weapons")?;
+            let mut gun = c.get(wmap.clone(), id)?;
+            if !c.truth(gun.clone()) {
+                gun = c.instance("Weapon");
+                let (ammo, cap, hp, skill, level, kind) = data
+                    .magazines
+                    .get(id)
+                    .map(|s| (s.ammo.as_str(), s.capacity, s.hp, s.skill, s.level, s.kind))
+                    .unwrap_or(("p32", 5, 100.0, 0, 1, 0));
+                for (k, v) in [
+                    ("id", id.as_str().into()),
+                    ("owner", self.player.clone()),
+                    ("nazv", id.as_str().into()),
+                    ("ammo", ammo.into()),
+                    ("ammoTarg", ammo.into()),
+                    ("holder", cap.into()),
+                    ("hold", (*hold).into()),
+                    ("hp", hp.into()),
+                    ("maxhp", hp.into()),
+                    ("skill", skill.into()),
+                    ("lvl", level.into()),
+                    ("tip", kind.into()),
+                    ("rashod", 1.into()),
+                    ("sndReload", "".into()),
+                    ("damage", (*dmg).into()),
+                ] {
+                    c.set(gun.clone(), k, v)?;
+                }
+                c.set(wmap, id, gun.clone())?;
+            } else {
+                c.set(gun.clone(), "hold", (*hold).into())?;
+                if *dmg > 0.0 {
+                    c.set(gun.clone(), "damage", (*dmg).into())?;
+                }
+            }
+        }
+        if let Some(id) = equipped {
+            let wmap = c.get(self.invent.clone(), "weapons")?;
+            let gun = c.get(wmap, id)?;
+            if c.truth(gun.clone()) {
+                self.equip(gun)?;
+            }
+        }
+        let _ = c.call(self.gui.clone(), "setWeapon", vec![]);
+        Ok(())
+    }
+
+    #[cfg(test)]
+    pub fn equip_test_weapon(&self, id: &str, loaded: u32) -> Result<()> {
+        let c = &self.rt;
+        let gun = c.instance("Weapon");
+        for (k, v) in [
+            ("id", id.into()),
+            ("owner", self.player.clone()),
+            ("ammo", "p32".into()),
+            ("ammoTarg", "p32".into()),
+            ("holder", 5.into()),
+            ("hold", loaded.into()),
+            ("hp", 100.into()),
+            ("maxhp", 100.into()),
+            ("damage", 14.into()),
+        ] {
+            c.set(gun.clone(), k, v)?;
+        }
+        c.set(self.player.clone(), "currentWeapon", gun.clone())?;
+        let weapons = c.get(self.invent.clone(), "weapons")?;
+        c.set(weapons, id, gun)?;
+        Ok(())
+    }
+
     fn item(&self, id: &str, data: &Materials) -> Result<V> {
         let c = &self.rt;
         let items = c.get(self.invent.clone(), "items")?;
@@ -44,6 +173,50 @@ impl Logic {
         c.set(self.player.clone(), "currentWeapon", gun.clone())?;
         c.set(c.get(self.player.clone(), "childObjs")?, "0", gun)?;
         Ok(())
+    }
+
+    pub(crate) fn equip_by_id(&self, id: &str) -> Result<bool> {
+        let c = &self.rt;
+        let wmap = c.get(self.invent.clone(), "weapons")?;
+        let gun = c.get(wmap, id)?;
+        if !c.truth(gun.clone()) {
+            return Ok(false);
+        }
+        self.equip(gun)?;
+        let _ = c.call(self.gui.clone(), "setWeapon", vec![]);
+        Ok(true)
+    }
+
+    pub(crate) fn localize_name(&self, cat: &str, id: &str) -> String {
+        let c = &self.rt;
+        c.call(c.class("Res"), "txt", vec![cat.into(), id.into()])
+            .map(|v| c.text(v))
+            .ok()
+            .filter(|s| !s.is_empty() && s != "undefined" && s != "null" && !s.starts_with('*'))
+            .unwrap_or_else(|| id.to_owned())
+    }
+
+    pub(crate) fn weapon_reserve(&self, id: &str) -> u32 {
+        let c = &self.rt;
+        let Ok(wmap) = c.get(self.invent.clone(), "weapons") else {
+            return 0;
+        };
+        let Ok(gun) = c.get(wmap, id) else {
+            return 0;
+        };
+        let Ok(ammo_id) = c.get(gun, "ammo").map(|v| c.text(v)) else {
+            return 0;
+        };
+        let Ok(items) = c.get(self.invent.clone(), "items") else {
+            return 0;
+        };
+        let Ok(item) = c.get(items, &ammo_id) else {
+            return 0;
+        };
+        if !c.truth(item.clone()) {
+            return 0;
+        }
+        c.get(item, "kol").map(|v| c.num(v) as u32).unwrap_or(0)
     }
 
     fn receive(&self, id: &str, count: u32, data: &Materials) -> Result<()> {
@@ -204,6 +377,94 @@ impl GameSession {
             .map(|(i, _)| i)
     }
 
+    pub fn container_at_world(&self, wx: f64, wy: f64) -> Option<usize> {
+        let at = self.world.sample(1.);
+        let py = at.y - self.world.height() * 0.5;
+        let grid = &self.land.get(&self.room)?.grid;
+        self.objects
+            .get(&self.room)?
+            .bodies
+            .iter()
+            .enumerate()
+            .filter_map(|(i, b)| {
+                if grid.1.boxes[i].contents.is_empty()
+                    || self.inventory.taken.contains(&(self.room, i))
+                {
+                    return None;
+                }
+                let hw = b.spec.width * 0.5 + 10.0;
+                let top = b.pos.y - b.spec.height - 10.0;
+                let bot = b.pos.y + 8.0;
+                if (wx - b.pos.x).abs() > hw || wy < top || wy > bot {
+                    return None;
+                }
+                let dx = at.x - b.pos.x;
+                let dy = py - (b.pos.y - b.spec.height * 0.5);
+                let dist2 = dx * dx + dy * dy;
+                (dist2 <= 150.0 * 150.0).then_some((i, dist2))
+            })
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(i, _)| i)
+    }
+
+    pub fn open_container(&mut self, i: usize) -> Result<bool> {
+        if i >= self.land[&self.room].grid.1.boxes.len()
+            || self.inventory.taken.contains(&(self.room, i))
+        {
+            return Ok(false);
+        }
+        let contents = self.land[&self.room].grid.1.boxes[i].contents.clone();
+        if contents.is_empty() {
+            return Ok(false);
+        }
+        let mut taken_parts = Vec::new();
+        for (id, count) in &contents {
+            self.logic.receive(id, *count, &self.materials)?;
+            let name = self.logic.localize_name("i", id);
+            taken_parts.push(format!("{name} ×{count}"));
+        }
+        self.inventory.taken.insert((self.room, i));
+        self.interact
+            .set_status("LOOTED", Some(format!("Взято: {}", taken_parts.join(", "))));
+        self.refresh_panel(KeyCode::Tab)?;
+        Ok(true)
+    }
+
+    pub fn cycle_weapon_dir(&mut self, step: isize) -> Result<bool> {
+        let c = &self.logic.rt;
+        let guns = c.get(self.logic.invent.clone(), "weapons")?;
+        let mut ids = c.keys(guns.clone())?;
+        if ids.is_empty() {
+            return Ok(false);
+        }
+        ids.sort();
+        let current = self.logic.current()?;
+        let cur_idx = if c.truth(current.clone()) {
+            let id = c.text(c.get(current, "id")?);
+            ids.iter().position(|k| k == &id).unwrap_or(0)
+        } else {
+            0
+        };
+        let len = ids.len() as isize;
+        let next = (cur_idx as isize + step).rem_euclid(len) as usize;
+        self.logic.equip(c.get(guns, &ids[next])?)?;
+        self.refresh_panel(KeyCode::Tab)?;
+        Ok(true)
+    }
+
+    pub fn equip_weapon_slot(&mut self, slot: usize) -> Result<bool> {
+        let c = &self.logic.rt;
+        let guns = c.get(self.logic.invent.clone(), "weapons")?;
+        let mut ids = c.keys(guns.clone())?;
+        ids.sort();
+        let Some(id) = ids.get(slot) else {
+            return Ok(false);
+        };
+        self.logic.equip(c.get(guns, id)?)?;
+        self.refresh_panel(KeyCode::Tab)?;
+        Ok(true)
+    }
+
     pub fn action(&mut self, key: KeyCode) -> Result<()> {
         use KeyCode::*;
         match key {
@@ -227,6 +488,10 @@ impl GameSession {
             _ => return Ok(()),
         }
         self.refresh_panel(key)
+    }
+
+    pub fn refresh_panel_current(&mut self) -> Result<()> {
+        self.refresh_panel(KeyCode::Tab)
     }
 
     fn refresh_panel(&mut self, key: KeyCode) -> Result<()> {
@@ -285,7 +550,7 @@ impl GameSession {
             ""
         };
         let mut lines = vec![self.nearby().map_or_else(
-            || help.into(),
+            || self.interact_hint().unwrap_or_else(|| help.into()),
             |i| {
                 format!(
                     "F  TAKE / {}",

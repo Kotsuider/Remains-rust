@@ -107,6 +107,50 @@ class Parser:
                 base = ("prop", base, self.take())
             self.need("(")
             node = ("new", base, self.seq(")"))
+        elif tok == "function":
+            self.need("(")
+            saved_types = dict(self.types)
+            params = []
+            while not self.eat(")"):
+                name = self.declare()
+                params.append(name)
+                if self.peek() != ")":
+                    self.need(",")
+            ret = self.take() if self.eat(":") else "*"
+            body = self.block()
+            self.types = saved_types
+            node = ("closure", params, ret, body)
+        elif tok == "<":
+            tag = self.take()
+            attrs = []
+            while self.peek() not in ("/", ">"):
+                attr = self.take()
+                self.need("=")
+                if self.eat("{"):
+                    val = self.expr()
+                    self.need("}")
+                else:
+                    val_tok = self.take()
+                    val = ("s", ast.literal_eval(val_tok))
+                attrs.append((attr, val))
+            if self.eat("/"):
+                self.need(">")
+                body = None
+            else:
+                self.need(">")
+                if self.eat("{"):
+                    body = self.expr()
+                    self.need("}")
+                else:
+                    parts = []
+                    while self.peek() != "<":
+                        parts.append(self.take())
+                    body = ("s", " ".join(parts)) if parts else None
+                self.need("<")
+                self.need("/")
+                self.need(tag)
+                self.need(">")
+            node = ("xml", tag, attrs, body)
         elif tok == "@":
             node = ("prop", ("id","$node"), "@"+self.take())
         elif tok[0] in '"\'':
@@ -176,12 +220,31 @@ class Parser:
         if self.eat("for"):
             each = self.eat("each")
             self.need("(")
-            if not each and self.eat(";"):
-                cond = self.expr()
+            if not each:
+                if self.eat(";"):
+                    init = None
+                else:
+                    saved = self.pos
+                    if self.eat("var"):
+                        name = self.declare()
+                        init = ("var", name, self.expr() if self.eat("=") else None)
+                        self.need(";")
+                    else:
+                        first = self.expr()
+                        if self.eat(";"):
+                            init = ("expr", first)
+                        else:
+                            self.pos = saved
+                            var = self.take()
+                            self.need("in")
+                            source = self.expr()
+                            self.need(")")
+                            return "for", False, var, source, self.block()
+                cond = ("id", "true") if self.peek() == ";" else self.expr()
                 self.need(";")
-                step = self.expr()
+                step = None if self.peek() == ")" else self.expr()
                 self.need(")")
-                return "counted", cond, step, self.block()
+                return "counted", cond, step, self.block(), init
             var = self.take()
             self.need("in")
             source = self.expr()
@@ -216,9 +279,15 @@ class Parser:
         elif self.eat("return"):
             s = ("return",self.expr() if self.peek()!=";" else ("id","undefined"))
         elif self.eat("continue"):
-            s = ("continue",)
+            lbl = self.take() if self.peek() != ";" and ident.match(self.peek()) else None
+            s = ("continue", lbl)
         elif self.eat("break"):
-            s = ("break",)
+            lbl = self.take() if self.peek() != ";" and ident.match(self.peek()) else None
+            s = ("break", lbl)
+        elif ident.match(self.peek()) and self.tokens[self.pos + 1] == ":" and self.peek() not in ("case", "default"):
+            lbl = self.take()
+            self.need(":")
+            return "label", lbl, self.stmt()
         else:
             s = ("expr",self.expr())
         self.need(";")
@@ -256,10 +325,11 @@ def symbol(name):
 
 
 class Rust:
-    def __init__(self, owner, parser, statics):
+    def __init__(self, owner, parser, statics, upper=False):
         self.p = parser
         self.owner = owner
         self.statics = statics
+        self.upper = upper
         self.indent = 1
         self.lines = []
         self.calls = set()
@@ -339,6 +409,13 @@ class Rust:
             return 'c.array(vec!['+','.join(map(x,a[0]))+'])'
         if tag=='object':
             return 'c.object(&['+','.join('('+quote(k)+','+x(v)+')' for k,v in a[0])+'])'
+        if tag=='closure':
+            return 'U'
+        if tag=='xml':
+            xml_tag, attrs, body = a
+            pairs = ','.join('(' + quote(k) + ',' + x(v) + ')' for k, v in attrs)
+            text = f'Some({x(body)})' if body is not None else 'None'
+            return f'c.xml_element({quote(xml_tag)},&[{pairs}],{text})?'
         if tag in ('call','new'):
             callee,args=a
             argv='vec!['+','.join(map(x,args))+']'
@@ -353,8 +430,10 @@ class Rust:
                 if fn=='isNaN':
                     return f'B(c.num({x(args[0])}).is_nan())'
                 if fn=='super':
+                    if self.upper:
+                        return f'c.call_super_ctor(me.clone(),{quote(self.owner)},{argv})?'
                     return 'U'  # Pt() initializes fields through the generated base layout.
-                if fn in ('int','Number','Boolean'):
+                if fn in ('int','Number','Boolean','Class'):
                     return f'c.coerce({x(args[0])},{quote(fn)})'
                 if fn in ('getTimer','trace','getDefinitionByName','defaultLanguages'):
                     return f'c.global({quote(fn)},{argv})?'
@@ -370,7 +449,7 @@ class Rust:
         self.emit(code)
         self.indent-=1
 
-    def emit(self,code):
+    def emit(self,code,loop_label=None):
         x=self.expr
         line=self.line
         for tag,*a in code:
@@ -385,19 +464,31 @@ class Rust:
                 if a[1]:
                     line('let _ = '+self.assign(('id',a[0]),'=',x(a[1]))+';')
             elif tag=='continue':
-                line('continue;')
+                line(f"continue '{a[0]};" if a[0] else 'continue;')
+            elif tag=='label':
+                lbl, inner = a
+                if inner[0] in ('while', 'for', 'counted'):
+                    self.emit([inner], loop_label=lbl)
+                else:
+                    line(f"'{lbl}: {{")
+                    self.sub([inner])
+                    line('}')
             elif tag=='counted':
                 # Run the increment before each subsequent condition, including after continue.
+                init = a[3] if len(a) > 3 else None
+                if init is not None:
+                    self.emit([init])
                 line('let mut first_iteration=true;')
-                line('loop {')
-                line('    if !first_iteration { let _ = '+x(a[1])+'; }')
+                line((f"'{loop_label}: " if loop_label else '') + 'loop {')
+                if a[1] is not None:
+                    line('    if !first_iteration { let _ = '+x(a[1])+'; }')
                 line('    first_iteration=false;')
                 line('    if !c.truth('+x(a[0])+'){break;}')
                 line('    c.tick()?;')
                 self.sub(a[2])
                 line('}')
             elif tag=='break':
-                line('break;')
+                line(f"break '{a[0]};" if a[0] else 'break;')
             elif tag=='if':
                 line('if c.truth('+x(a[0])+'){')
                 self.sub(a[1])
@@ -406,12 +497,12 @@ class Rust:
                     self.sub(a[2])
                 line('}')
             elif tag=='while':
-                line('while c.truth('+x(a[0])+'){')
+                line((f"'{loop_label}: " if loop_label else '') + 'while c.truth('+x(a[0])+'){')
                 line('    c.tick()?;')
                 self.sub(a[1])
                 line('}')
             elif tag=='for':
-                line(f'for item in c.items({x(a[2])},{str(a[0]).lower()})? {{')
+                line((f"'{loop_label}: " if loop_label else '') + f'for item in c.items({x(a[2])},{str(a[0]).lower()})? {{')
                 line(f'    {symbol(a[1])}=c.coerce(item,{quote(self.p.types[a[1]])});')
                 self.sub(a[3])
                 line('}')
@@ -515,8 +606,71 @@ def generate(level=1):
     print('Member calls:', ' '.join(sorted(EXTERNAL)))
 
 
+def generate_upper():
+    out = OUT.with_name("upper")
+    out.mkdir(exist_ok=True)
+    from class_fields import FIELD
+    classes, lines = inventory()
+    levels, _ = tiers(graph(classes, lines))
+    short = {n.split('.')[-1] for n in classes}
+    base, statics = {}, {}
+    for owner in classes:
+        name = owner.split('.')[-1]
+        src = SCRIPTS.joinpath(*owner.split('.')).with_suffix('.as').read_text(encoding="utf-8-sig")
+        match = re.search(r'\bclass\s+'+name+r'\s+extends\s+(\w+)', src)
+        if match:
+            base[name] = match[1]
+        statics[name] = {}
+        for flags, _, key, _, _ in FIELD.findall(src):
+            if "static" in flags:
+                statics[name][key] = name
+        for f in re.findall(r'\bstatic function (\w+)', src):
+            statics[name][f] = name
+    modules = {}
+    funcs = []
+    for owner, names in classes.items():
+        name = owner.split('.')[-1]
+        fields = {}
+        here = name
+        while here in short:
+            fields = {**statics[here], **fields}
+            here = base.get(here)
+        src = SCRIPTS.joinpath(*owner.split('.')).with_suffix('.as').read_text(encoding="utf-8-sig").splitlines()
+        for method in names:
+            key = owner + "." + method
+            lvl = levels[key]
+            if lvl < 6:
+                continue
+            body = src[lines[key]-1:]
+            text = "\n".join(l.strip() for l in body[:body.index("      }")+1] if l.strip())
+            try:
+                p = Parser(text)
+            except Exception as err:
+                raise ValueError(f"{key}: {err}") from err
+            rust = Rust(name, p, fields, upper=True)
+            modules.setdefault(lvl, []).append(rust.method(key))
+            funcs.append(f'("{name}","{p.name}")=>Some((level_{lvl:02}::{name}_{p.name},{str(p.static).lower()})),')
+            EXTERNAL.update(rust.calls)
+    header = '// Generated by tools/lower_level_one.py --upper from the local game. Do not edit by hand.\n'
+    mod = [header, '#![allow(non_snake_case,unused_assignments,unused_variables,unused_mut,unreachable_code,unused_braces,unused_labels,clippy::collapsible_if,clippy::never_loop,clippy::needless_ifs,clippy::redundant_closure_call,clippy::type_complexity,clippy::approx_constant)]', 'use super::*;']
+    for lvl in sorted(modules):
+        name = f'level_{lvl:02}'
+        mod.append(f'mod {name};')
+        (out/(name+'.rs')).write_bytes((header+'use super::*;\n\n'+'\n'.join(modules[lvl])).encode())
+    mod += ['pub(super) fn lookup(name:&str,method:&str)->Option<(Method,bool)>{match (name,method){', *funcs, '_=>None}}']
+    (out/'mod.rs').write_bytes(('\n'.join(mod)+'\n').encode())
+    subprocess.run(["rustfmt", "--edition", "2024", str(out/"mod.rs")], check=True)
+    print(len(funcs), 'upper Rust methods in', len(modules), 'level modules')
+    print('Member calls:', len(EXTERNAL))
+
+
 if __name__=="__main__":
     import argparse
     parser = argparse.ArgumentParser()
     parser.add_argument("--level", type=int, choices=(1, 2, 3, 4, 5), default=1)
-    generate(parser.parse_args().level)
+    parser.add_argument("--upper", action="store_true")
+    parsed = parser.parse_args()
+    if parsed.upper:
+        generate_upper()
+    else:
+        generate(parsed.level)

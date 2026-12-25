@@ -62,8 +62,14 @@ pub(crate) fn lookup(name: &str, method: &str) -> Option<(Method, bool)> {
         ("Game", "addNote") => Some((base::add_note, false)),
         ("Obj", "command") => Some((base::command, false)),
         ("Obj", "norma") => Some((base::limit_vector, false)),
-        ("Obj", "die" | "setVisState" | "Obj") => Some((base::empty, false)),
+        ("Obj", "getRasst2") => Some((base::distance_squared, false)),
+        ("Obj", "udarBullet") => Some((base::bullet_hit_default, false)),
+        ("Obj", "die" | "setVisState" | "Obj" | "checkStay" | "locout") => {
+            Some((base::empty, false))
+        }
         ("Obj", "save") => Some((base::save, false)),
+        ("Trasser", "Trasser") => Some((base::empty, false)),
+        ("BlitAnim", "BlitAnim") => Some((base::empty, false)),
         // Block 05: Location
         ("Location", "addPlayer") => Some((location::location_add_player, false)),
         ("Location", "addSignPost") => Some((location::location_add_sign_post, false)),
